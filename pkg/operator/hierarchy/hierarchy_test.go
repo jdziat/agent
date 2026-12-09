@@ -15,7 +15,9 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/workqueue"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 // TestNotifier tests that notifier properly handles events for changed
@@ -113,8 +115,8 @@ func TestNotifier(t *testing.T) {
 
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
-			limiter := workqueue.DefaultControllerRateLimiter()
-			q := workqueue.NewRateLimitingQueue(limiter)
+			limiter := workqueue.DefaultTypedControllerRateLimiter[reconcile.Request]()
+			q := workqueue.NewTypedRateLimitingQueue[reconcile.Request](limiter)
 
 			notifier := NewNotifier(l, cli)
 
@@ -128,7 +130,7 @@ func TestNotifier(t *testing.T) {
 			}
 
 			e := notifier.EventHandler()
-			e.Create(ctx, event.CreateEvent{Object: testPod}, q)
+			e.Create(ctx, event.TypedCreateEvent[client.Object]{Object: testPod}, q)
 			if tc.expectEnqueue {
 				require.Equal(t, 1, q.Len(), "expected change enqueue")
 			} else {

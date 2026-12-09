@@ -6,6 +6,7 @@ import (
 
 	"github.com/grafana/agent/component/otelcol/connector/servicegraph"
 	"github.com/grafana/river"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/servicegraphconnector"
 	"github.com/stretchr/testify/require"
 )
 
