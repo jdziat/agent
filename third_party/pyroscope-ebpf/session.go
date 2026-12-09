@@ -17,7 +17,6 @@ import (
 	"sync"
 
 	"github.com/cilium/ebpf"
-	"github.com/cilium/ebpf/btf"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/perf"
 	"github.com/go-kit/log"
@@ -160,8 +159,6 @@ func (s *session) Start() error {
 		s.stopLocked()
 		return fmt.Errorf("load bpf objects: %w", err)
 	}
-
-	btf.FlushKernelSpec() // save some memory
 
 	s.perfEvents, err = attachPerfEvents(s.options.SampleRate, s.bpf.DoPerfEvent)
 	if err != nil {

@@ -45,7 +45,7 @@ Main (unreleased)
   `x/text`, `grpc`, `go-git`, `containerd`, `mongo-driver`, `klauspost/compress`,
   `brotli`, `gosnowflake` and the OpenTelemetry SDK, among others). This clears
   every reported Go standard library vulnerability and takes `govulncheck`
-  from 117 reachable findings to 9. `runc` 1.3 and `cilium/ebpf` 0.22 are
+  from 117 reachable findings to 6. `runc` 1.3 and `cilium/ebpf` 0.22 are
   adopted via vendored copies of the `grafana/cadvisor` fork and
   `pyroscope/ebpf` under `third_party/`. The remaining findings need the pinned
   OpenTelemetry collector v0.87 line to be upgraded, or have no upstream fix yet.
