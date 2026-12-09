@@ -41,10 +41,17 @@ Main (unreleased)
   also enforced on sourcemap URLs found in downloaded scripts and on redirects.
   The `download` argument is now honored, and downloads are capped at 50 MiB.
 
-- Update `godeltaprof`, `grpc`, `klauspost/compress`, `andybalholm/brotli`,
-  `containerd`, `go-billy` and `mongo-driver` to patched releases that remain
-  compatible with Go 1.21, and restrict GitHub workflow tokens to
-  `contents: read` where write access is not needed.
+- Build with Go 1.26 and update vulnerable dependencies (`x/net`, `x/crypto`,
+  `x/text`, `grpc`, `go-git`, `containerd`, `mongo-driver`, `klauspost/compress`,
+  `brotli`, `gosnowflake` and the OpenTelemetry SDK, among others). This clears
+  every reported Go standard library vulnerability and takes `govulncheck`
+  from 117 reachable findings to 22. The remaining findings need the pinned
+  OpenTelemetry collector v0.87 line, `runc` and other forked dependencies to be
+  upgraded first.
+
+- The TLS listener used by the agent's HTTP and gRPC servers now advertises
+  ALPN `h2` and `http/1.1`, which gRPC 1.67+ requires. Restrict GitHub workflow
+  tokens to `contents: read` where write access is not needed.
 
 ### Bugfixes
 
