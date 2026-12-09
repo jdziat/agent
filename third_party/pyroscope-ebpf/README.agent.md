@@ -4,3 +4,5 @@ LICENSE) with a single change: python/pyperf.go uses the cilium/ebpf >= 0.14
 to cilium/ebpf 0.17 and runc 1.2.x, which fix known vulnerabilities. Remove this
 directory and the `replace` in go.mod once pyroscope/ebpf releases a version
 compatible with the agent's other dependencies.
+
+It also drops the btf.FlushKernelSpec calls, which were removed in cilium/ebpf 0.22.
