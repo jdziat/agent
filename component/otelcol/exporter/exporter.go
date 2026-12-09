@@ -167,16 +167,12 @@ func (e *Exporter) Update(args component.Arguments) error {
 		metricOpts = append(metricOpts, metric.WithView(views.DropHighCardinalityServerAttributes()...))
 	}
 
-	settings := otelexporter.CreateSettings{
+	settings := otelexporter.Settings{
 		TelemetrySettings: otelcomponent.TelemetrySettings{
 			Logger: zapadapter.New(e.opts.Logger),
 
 			TracerProvider: e.opts.Tracer,
 			MeterProvider:  metric.NewMeterProvider(metricOpts...),
-
-			ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-				return nil
-			},
 		},
 
 		BuildInfo: otelcomponent.BuildInfo{

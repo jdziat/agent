@@ -16,7 +16,7 @@ const (
 // NewFactory creates noop receiver factory.
 func NewFactory() receiver.Factory {
 	return receiver.NewFactory(
-		TypeStr,
+		component.MustNewType(TypeStr),
 		createDefaultConfig,
 		receiver.WithMetrics(createMetricsReceiver, component.StabilityLevelUndefined),
 	)
@@ -30,7 +30,7 @@ func createDefaultConfig() component.Config {
 // implement a metrics receiver.
 func createMetricsReceiver(
 	_ context.Context,
-	_ receiver.CreateSettings,
+	_ receiver.Settings,
 	_ component.Config,
 	_ consumer.Metrics,
 ) (receiver.Metrics, error) {

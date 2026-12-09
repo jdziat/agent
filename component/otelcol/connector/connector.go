@@ -143,16 +143,12 @@ func (p *Connector) Update(args component.Arguments) error {
 		return err
 	}
 
-	settings := otelconnector.CreateSettings{
+	settings := otelconnector.Settings{
 		TelemetrySettings: otelcomponent.TelemetrySettings{
 			Logger: zapadapter.New(p.opts.Logger),
 
 			TracerProvider: p.opts.Tracer,
 			MeterProvider:  metric.NewMeterProvider(metric.WithReader(promExporter)),
-
-			ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-				return nil
-			},
 		},
 
 		BuildInfo: otelcomponent.BuildInfo{

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/grafana/agent/component/otelcol/extension/jaeger_remote_sampling/internal/strategy_store"
 	"github.com/jaegertracing/jaeger/cmd/collector/app/sampling/samplingstrategy"
 	"github.com/jaegertracing/jaeger/plugin/sampling/strategyprovider/static"
 	"go.opentelemetry.io/collector/component"
@@ -71,6 +72,14 @@ func (jrse *jrsExtension) Start(ctx context.Context, host component.Host) error 
 		)
 		jrse.closers = append(jrse.closers, closer.Close)
 		jrse.samplingStore = remoteStore
+	}
+
+	if jrse.cfg.Source.Contents != "" {
+		ss, err := strategy_store.NewStrategyStore(jrse.cfg.Source.Contents, jrse.telemetry.Logger)
+		if err != nil {
+			return fmt.Errorf("error while setting up the contents sampling source: %w", err)
+		}
+		jrse.samplingStore = ss
 	}
 
 	if jrse.cfg.HTTPServerConfig != nil {

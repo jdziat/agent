@@ -24,7 +24,7 @@ type Config struct {
 // NewFactory returns a new factory for the Attributes processor.
 func NewFactory() processor.Factory {
 	return processor.NewFactory(
-		TypeStr,
+		component.MustNewType(TypeStr),
 		createDefaultConfig,
 		processor.WithTraces(createTraceProcessor, component.StabilityLevelUndefined),
 	)
@@ -36,7 +36,7 @@ func createDefaultConfig() component.Config {
 
 func createTraceProcessor(
 	_ context.Context,
-	cp processor.CreateSettings,
+	cp processor.Settings,
 	cfg component.Config,
 	nextConsumer consumer.Traces,
 ) (processor.Traces, error) {

@@ -104,24 +104,24 @@ type notifierEventHandler struct {
 
 var _ handler.EventHandler = (*notifierEventHandler)(nil)
 
-func (h *notifierEventHandler) Create(ctx context.Context, ev event.CreateEvent, q workqueue.RateLimitingInterface) {
+func (h *notifierEventHandler) Create(ctx context.Context, ev event.TypedCreateEvent[client.Object], q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
 	h.handleEvent(ev.Object, q)
 }
 
-func (h *notifierEventHandler) Update(ctx context.Context, ev event.UpdateEvent, q workqueue.RateLimitingInterface) {
+func (h *notifierEventHandler) Update(ctx context.Context, ev event.TypedUpdateEvent[client.Object], q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
 	h.handleEvent(ev.ObjectOld, q)
 	h.handleEvent(ev.ObjectNew, q)
 }
 
-func (h *notifierEventHandler) Delete(ctx context.Context, ev event.DeleteEvent, q workqueue.RateLimitingInterface) {
+func (h *notifierEventHandler) Delete(ctx context.Context, ev event.TypedDeleteEvent[client.Object], q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
 	h.handleEvent(ev.Object, q)
 }
 
-func (h *notifierEventHandler) Generic(ctx context.Context, ev event.GenericEvent, q workqueue.RateLimitingInterface) {
+func (h *notifierEventHandler) Generic(ctx context.Context, ev event.TypedGenericEvent[client.Object], q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
 	h.handleEvent(ev.Object, q)
 }
 
-func (h *notifierEventHandler) handleEvent(obj client.Object, q workqueue.RateLimitingInterface) {
+func (h *notifierEventHandler) handleEvent(obj client.Object, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
 	h.watchersMut.RLock()
 	defer h.watchersMut.RUnlock()
 

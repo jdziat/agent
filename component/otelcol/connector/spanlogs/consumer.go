@@ -2,18 +2,21 @@ package spanlogs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"sync"
 
 	"github.com/go-logfmt/logfmt"
-	otelcomponent "go.opentelemetry.io/collector/component"
 	otelconsumer "go.opentelemetry.io/collector/consumer"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/ptrace"
 	semconv "go.opentelemetry.io/collector/semconv/v1.5.0"
 )
+
+// errNilNextConsumer is returned when no next consumer is configured.
+var errNilNextConsumer = errors.New("nil next Consumer")
 
 const (
 	typeSpan    = "span"
@@ -55,7 +58,7 @@ func (c *consumer) UpdateOptions(args Arguments, nextConsumer otelconsumer.Logs)
 	defer c.optsMut.Unlock()
 
 	if nextConsumer == nil {
-		return otelcomponent.ErrNilNextConsumer
+		return errNilNextConsumer
 	}
 
 	labels := make(map[string]struct{}, len(args.Labels))

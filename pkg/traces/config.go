@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"go.opentelemetry.io/collector/connector"
 	"net"
 	"net/url"
 	"os"
@@ -13,12 +14,12 @@ import (
 
 	promsdconsumer "github.com/grafana/agent/pkg/traces/promsdprocessor/consumer"
 	"github.com/mitchellh/mapstructure"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/exporter/loadbalancingexporter"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/exporter/prometheusexporter"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/extension/jaegerremotesampling"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/extension/oauth2clientauthextension"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor"
-	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/spanmetricsprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/jaegerreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver"
@@ -42,7 +43,6 @@ import (
 
 	"github.com/grafana/agent/pkg/logs"
 	"github.com/grafana/agent/pkg/traces/automaticloggingprocessor"
-	"github.com/grafana/agent/pkg/traces/noopreceiver"
 	"github.com/grafana/agent/pkg/traces/promsdprocessor"
 	"github.com/grafana/agent/pkg/traces/pushreceiver"
 	"github.com/grafana/agent/pkg/traces/remotewriteexporter"
@@ -53,6 +53,7 @@ import (
 const (
 	spanMetricsPipelineType     = "metrics"
 	spanMetricsPipelineName     = "spanmetrics"
+	spanMetricsConnectorName    = "spanmetrics"
 	spanMetricsPipelineFullName = spanMetricsPipelineType + "/" + spanMetricsPipelineName
 
 	// defaultDecisionWait is the default time to wait for a trace before making a sampling decision
@@ -264,7 +265,7 @@ var DefaultRemoteWriteConfig = RemoteWriteConfig{
 	Format:      formatOtlp,
 }
 
-// TLSClientSetting configures the oauth2client extension TLS; compatible with configtls.TLSClientSetting
+// TLSClientSetting configures the oauth2client extension TLS; compatible with configtls.ClientConfig
 type TLSClientSetting struct {
 	CAFile             string        `yaml:"ca_file,omitempty"`
 	CAPem              SecretString  `yaml:"ca_pem,omitempty"`
@@ -353,7 +354,7 @@ func (c *RemoteWriteConfig) UnmarshalYAML(unmarshal func(interface{}) error) err
 // SpanMetricsConfig controls the configuration of spanmetricsprocessor and the related metrics exporter.
 type SpanMetricsConfig struct {
 	LatencyHistogramBuckets []time.Duration                  `yaml:"latency_histogram_buckets,omitempty"`
-	Dimensions              []spanmetricsprocessor.Dimension `yaml:"dimensions,omitempty"`
+	Dimensions              []spanmetricsconnector.Dimension `yaml:"dimensions,omitempty"`
 	// Namespace if set, exports metrics under the provided value.
 	Namespace string `yaml:"namespace,omitempty"`
 	// ConstLabels are values that are applied for every exported metric.
@@ -719,6 +720,7 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 	}
 
 	pipelines := make(map[string]interface{})
+	connectors := map[string]interface{}{}
 	if c.SpanMetrics != nil {
 		// Configure the metrics exporter.
 		namespace := "traces_spanmetrics"
@@ -745,11 +747,17 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 			return nil, fmt.Errorf("must specify a prometheus instance or a metrics handler endpoint to export the metrics")
 		}
 
-		processorNames = append(processorNames, "spanmetrics")
+		// The span metrics connector is an exporter of the traces pipeline and
+		// the receiver of the metrics pipeline.
 		spanMetrics := map[string]interface{}{
-			"metrics_exporter":          exporterName,
-			"latency_histogram_buckets": c.SpanMetrics.LatencyHistogramBuckets,
-			"dimensions":                c.SpanMetrics.Dimensions,
+			"histogram": map[string]interface{}{
+				"explicit": map[string]interface{}{
+					"buckets": c.SpanMetrics.LatencyHistogramBuckets,
+				},
+			},
+			"dimensions": c.SpanMetrics.Dimensions,
+			// The namespace is applied by the metrics exporter.
+			"namespace": "",
 		}
 		if c.SpanMetrics.AggregationTemporality != "" {
 			spanMetrics["aggregation_temporality"] = c.SpanMetrics.AggregationTemporality
@@ -760,10 +768,10 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 		if c.SpanMetrics.DimensionsCacheSize != 0 {
 			spanMetrics["dimensions_cache_size"] = c.SpanMetrics.DimensionsCacheSize
 		}
-		processors["spanmetrics"] = spanMetrics
+		connectors[spanMetricsConnectorName] = spanMetrics
 
 		pipelines[spanMetricsPipelineFullName] = map[string]interface{}{
-			"receivers": []string{noopreceiver.TypeStr},
+			"receivers": []string{spanMetricsConnectorName},
 			"exporters": []string{exporterName},
 		}
 	}
@@ -834,6 +842,10 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 	// Build Pipelines
 	splitPipeline := c.LoadBalancing != nil
 	orderedSplitProcessors := orderProcessors(processorNames, splitPipeline)
+	tracesExporters := exportersNames
+	if c.SpanMetrics != nil {
+		tracesExporters = append(append([]string{}, exportersNames...), spanMetricsConnectorName)
+	}
 	if splitPipeline {
 		// load balancing pipeline
 		pipelines["traces/0"] = map[string]interface{}{
@@ -843,28 +855,25 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 		}
 		// processing pipeline
 		pipelines["traces/1"] = map[string]interface{}{
-			"exporters":  exportersNames,
+			"exporters":  tracesExporters,
 			"processors": orderedSplitProcessors[1],
 			"receivers":  []string{"otlp/lb"},
 		}
 	} else {
 		pipelines["traces"] = map[string]interface{}{
-			"exporters":  exportersNames,
+			"exporters":  tracesExporters,
 			"processors": orderedSplitProcessors[0],
 			"receivers":  receiverNames,
 		}
-	}
-
-	if c.SpanMetrics != nil {
-		// Insert a noop receiver in the metrics pipeline.
-		// Added to pass validation requiring at least one receiver in a pipeline.
-		c.Receivers[noopreceiver.TypeStr] = nil
 	}
 
 	receiversMap := map[string]interface{}(c.Receivers)
 
 	otelMapStructure["extensions"] = extensions
 	otelMapStructure["exporters"] = exporters
+	if len(connectors) > 0 {
+		otelMapStructure["connectors"] = connectors
+	}
 	otelMapStructure["processors"] = processors
 	otelMapStructure["receivers"] = receiversMap
 
@@ -906,7 +915,6 @@ func tracingFactories() (otelcol.Factories, error) {
 		otlpreceiver.NewFactory(),
 		opencensusreceiver.NewFactory(),
 		kafkareceiver.NewFactory(),
-		noopreceiver.NewFactory(),
 		pushreceiver.NewFactory(),
 	)
 	if err != nil {
@@ -928,10 +936,16 @@ func tracingFactories() (otelcol.Factories, error) {
 		batchprocessor.NewFactory(),
 		attributesprocessor.NewFactory(),
 		promsdprocessor.NewFactory(),
-		spanmetricsprocessor.NewFactory(),
 		automaticloggingprocessor.NewFactory(),
 		tailsamplingprocessor.NewFactory(),
 		servicegraphprocessor.NewFactory(),
+	)
+	if err != nil {
+		return otelcol.Factories{}, err
+	}
+
+	connectors, err := connector.MakeFactoryMap(
+		spanmetricsconnector.NewFactory(),
 	)
 	if err != nil {
 		return otelcol.Factories{}, err
@@ -942,6 +956,7 @@ func tracingFactories() (otelcol.Factories, error) {
 		Receivers:  receivers,
 		Processors: processors,
 		Exporters:  exporters,
+		Connectors: connectors,
 	}, nil
 }
 
@@ -951,7 +966,6 @@ func tracingFactories() (otelcol.Factories, error) {
 func orderProcessors(processors []string, splitPipelines bool) [][]string {
 	order := map[string]int{
 		"attributes":        0,
-		"spanmetrics":       1,
 		"service_graphs":    2,
 		"tail_sampling":     3,
 		"automatic_logging": 4,

@@ -78,14 +78,10 @@ func TestConsumeMetrics(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			reg := prometheus.NewRegistry()
 
-			processorSettings := otelprocessor.CreateSettings{
+			processorSettings := otelprocessor.Settings{
 				ID: component.NewID("FakeID"),
 				TelemetrySettings: component.TelemetrySettings{
 					MeterProvider: getTestMeterProvider(t, reg),
-
-					ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-						return nil
-					},
 				},
 				BuildInfo: component.BuildInfo{},
 			}

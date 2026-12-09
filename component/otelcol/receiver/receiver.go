@@ -127,16 +127,12 @@ func (r *Receiver) Update(args component.Arguments) error {
 		metricOpts = append(metricOpts, metric.WithView(views.DropHighCardinalityServerAttributes()...))
 	}
 
-	settings := otelreceiver.CreateSettings{
+	settings := otelreceiver.Settings{
 		TelemetrySettings: otelcomponent.TelemetrySettings{
 			Logger: zapadapter.New(r.opts.Logger),
 
 			TracerProvider: r.opts.Tracer,
 			MeterProvider:  metric.NewMeterProvider(metricOpts...),
-
-			ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-				return nil
-			},
 		},
 
 		BuildInfo: otelcomponent.BuildInfo{

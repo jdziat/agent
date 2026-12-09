@@ -2,6 +2,7 @@ package consumer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -12,12 +13,14 @@ import (
 	"github.com/grafana/agent/component/discovery"
 	"github.com/prometheus/common/model"
 	"go.opentelemetry.io/collector/client"
-	otelcomponent "go.opentelemetry.io/collector/component"
 	otelconsumer "go.opentelemetry.io/collector/consumer"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/ptrace"
 	semconv "go.opentelemetry.io/collector/semconv/v1.5.0"
 )
+
+// errNilNextConsumer is returned when no next consumer is configured.
+var errNilNextConsumer = errors.New("nil next Consumer")
 
 const (
 	// OperationTypeInsert inserts a new k/v if it isn't already present
@@ -103,7 +106,7 @@ func (c *Consumer) UpdateOptions(opts Options) error {
 	defer c.optsMut.Unlock()
 
 	if opts.NextConsumer == nil {
-		return otelcomponent.ErrNilNextConsumer
+		return errNilNextConsumer
 	}
 
 	err := ValidateOperationType(opts.OperationType)

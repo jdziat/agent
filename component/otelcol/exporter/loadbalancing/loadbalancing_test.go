@@ -31,7 +31,7 @@ func TestConfigConversion(t *testing.T) {
 
 		defaultProtocol = loadbalancingexporter.Protocol{
 			OTLP: otlpexporter.Config{
-				GRPCClientSettings: configgrpc.GRPCClientSettings{
+				GRPCClientSettings: configgrpc.ClientConfig{
 					Endpoint:        "",
 					Compression:     "gzip",
 					WriteBufferSize: 512 * 1024,
@@ -125,7 +125,7 @@ func TestConfigConversion(t *testing.T) {
 						},
 						RetrySettings: defaultRetrySettings,
 						QueueSettings: defaultQueueSettings,
-						GRPCClientSettings: configgrpc.GRPCClientSettings{
+						GRPCClientSettings: configgrpc.ClientConfig{
 							Endpoint:        "",
 							Compression:     "gzip",
 							WriteBufferSize: 512 * 1024,

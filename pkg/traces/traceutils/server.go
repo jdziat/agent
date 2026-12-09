@@ -147,13 +147,12 @@ func newServer(addr string, callback func(ptrace.Traces)) (*server, error) {
 	}
 
 	svc, err := service.New(context.Background(), service.Settings{
-		Receivers:                receiver.NewBuilder(otelCfg.Receivers, factories.Receivers),
-		Processors:               processor.NewBuilder(otelCfg.Processors, factories.Processors),
-		Exporters:                otelexporter.NewBuilder(otelCfg.Exporters, factories.Exporters),
-		Connectors:               connector.NewBuilder(otelCfg.Connectors, factories.Connectors),
-		Extensions:               extension.NewBuilder(otelCfg.Extensions, factories.Extensions),
-		UseExternalMetricsServer: false,
-		TracerProvider:           noop.NewTracerProvider(),
+		Receivers:      receiver.NewBuilder(otelCfg.Receivers, factories.Receivers),
+		Processors:     processor.NewBuilder(otelCfg.Processors, factories.Processors),
+		Exporters:      otelexporter.NewBuilder(otelCfg.Exporters, factories.Exporters),
+		Connectors:     connector.NewBuilder(otelCfg.Connectors, factories.Connectors),
+		Extensions:     extension.NewBuilder(otelCfg.Extensions, factories.Extensions),
+		TracerProvider: noop.NewTracerProvider(),
 	}, otelCfg.Service)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Otel service: %w", err)
@@ -178,13 +177,13 @@ func (s *server) stop() error {
 
 func newFuncProcessorFactory(callback func(ptrace.Traces)) processor.Factory {
 	return processor.NewFactory(
-		"func_processor",
+		component.MustNewType("func_processor"),
 		func() component.Config {
 			return &struct{}{}
 		},
 		processor.WithTraces(func(
 			_ context.Context,
-			_ processor.CreateSettings,
+			_ processor.Settings,
 			_ component.Config,
 			next consumer.Traces,
 		) (processor.Traces, error) {
@@ -218,13 +217,13 @@ func (p *funcProcessor) Shutdown(context.Context) error              { return ni
 
 func newNoopExporterFactory() exporter.Factory {
 	return exporter.NewFactory(
-		"noop",
+		component.MustNewType("noop"),
 		func() component.Config {
 			return &struct{}{}
 		},
 		exporter.WithTraces(func(
 			context.Context,
-			exporter.CreateSettings,
+			exporter.Settings,
 			component.Config) (
 			exporter.Traces,
 			error) {
