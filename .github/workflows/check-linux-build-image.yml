@@ -5,6 +5,9 @@ on:
     paths:
       - 'build-image/*'
 
+permissions:
+  contents: read
+
 jobs:
   check-linux-build-image:
     runs-on: ubuntu-22.04

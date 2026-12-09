@@ -51,6 +51,14 @@ var _ river.Defaulter = (*Arguments)(nil)
 // SetToDefault applies default settings.
 func (args *Arguments) SetToDefault() { *args = DefaultArguments }
 
+var _ river.Validator = (*Arguments)(nil)
+
+// Validate implements river.Validator.
+func (args *Arguments) Validate() error {
+	_, err := newHostAllowlist(args.SourceMaps.DownloadAllowedHosts)
+	return err
+}
+
 // ServerArguments configures the HTTP server where telemetry information will
 // be sent from Faro clients.
 type ServerArguments struct {
@@ -73,10 +81,11 @@ type RateLimitingArguments struct {
 // SourceMapsArguments configures how app_agent_receiver will retrieve source
 // maps for transforming stack traces.
 type SourceMapsArguments struct {
-	Download            bool                `river:"download,attr,optional"`
-	DownloadFromOrigins []string            `river:"download_from_origins,attr,optional"`
-	DownloadTimeout     time.Duration       `river:"download_timeout,attr,optional"`
-	Locations           []LocationArguments `river:"location,block,optional"`
+	Download             bool                `river:"download,attr,optional"`
+	DownloadFromOrigins  []string            `river:"download_from_origins,attr,optional"`
+	DownloadAllowedHosts []string            `river:"download_allowed_hosts,attr,optional"`
+	DownloadTimeout      time.Duration       `river:"download_timeout,attr,optional"`
+	Locations            []LocationArguments `river:"location,block,optional"`
 }
 
 // LocationArguments specifies an individual location where source maps will be loaded.

@@ -59,10 +59,11 @@ func Test_TopicDiscovery(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		group.mut.Lock()
-		if !group.consuming.Load() {
+		consuming := group.consuming.Load()
+		group.mut.Unlock()
+		if !consuming {
 			return false
 		}
-		group.mut.Unlock()
 		return reflect.DeepEqual([]string{"topic1"}, group.GetTopics())
 	}, 5*time.Second, 100*time.Millisecond, "expected topics: %v, got: %v", []string{"topic1"}, group.GetTopics())
 
@@ -70,10 +71,11 @@ func Test_TopicDiscovery(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		group.mut.Lock()
-		if !group.consuming.Load() {
+		consuming := group.consuming.Load()
+		group.mut.Unlock()
+		if !consuming {
 			return false
 		}
-		group.mut.Unlock()
 		return reflect.DeepEqual([]string{"topic1", "topic2"}, group.GetTopics())
 	}, 5*time.Second, 100*time.Millisecond, "expected topics: %v, got: %v", []string{"topic1", "topic2"}, group.GetTopics())
 

@@ -526,3 +526,27 @@ func loadTestData(t *testing.T, file string) []byte {
 	require.True(t, len(content) > 0)
 	return content
 }
+
+func Test_sourceMapsStore_downloadBlockedByAllowedHosts(t *testing.T) {
+	cli := &mockHTTPClient{
+		responses: []struct {
+			*http.Response
+			error
+		}{{&http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString("//# sourceMappingURL=http://evil.net/app.js.map\n"))}, nil}},
+	}
+	store := newSourceMapsStore(util.TestLogger(t), SourceMapsArguments{
+		Download:             true,
+		DownloadFromOrigins:  []string{"*"},
+		DownloadAllowedHosts: []string{"*.dziat.com"},
+	}, newSourceMapMetrics(prometheus.NewRegistry()), cli, &mockFileService{})
+
+	// Source URL itself is off the allowlist: nothing is fetched.
+	_, err := store.GetSourceMap("https://evil.net/app.js", "1")
+	require.Error(t, err)
+	require.Empty(t, cli.requests)
+
+	// Allowed source URL pointing at a disallowed sourcemap host is refused.
+	_, err = store.GetSourceMap("https://cdn.dziat.com/app.js", "1")
+	require.ErrorContains(t, err, "not in download_allowed_hosts")
+	require.Equal(t, []string{"https://cdn.dziat.com/app.js"}, cli.requests)
+}

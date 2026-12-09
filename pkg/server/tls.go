@@ -235,6 +235,10 @@ func (l *tlsListener) applyNormalTLS(c TLSConfig) error {
 		PreferServerCipherSuites: c.PreferServerCipherSuites,
 
 		GetCertificate: l.getCertificate,
+
+		// gRPC 1.67+ enforces ALPN and rejects TLS connections that do not
+		// negotiate "h2". The same listener also serves HTTP/1.1.
+		NextProtos: []string{"h2", "http/1.1"},
 	}
 
 	var cf []uint16

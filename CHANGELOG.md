@@ -35,6 +35,24 @@ Main (unreleased)
 - Added links between compatible components in the documentation to make it
   easier to discover them. (@thampiotr)
 
+- Add `download_allowed_hosts` to `faro.receiver` (and the static mode
+  `app_agent_receiver` integration) to restrict sourcemap downloads to
+  allowlisted DNS names such as `dziat.com` or `*.dziat.com`. The allowlist is
+  also enforced on sourcemap URLs found in downloaded scripts and on redirects.
+  The `download` argument is now honored, and downloads are capped at 50 MiB.
+
+- Build with Go 1.26 and update vulnerable dependencies (`x/net`, `x/crypto`,
+  `x/text`, `grpc`, `go-git`, `containerd`, `mongo-driver`, `klauspost/compress`,
+  `brotli`, `gosnowflake` and the OpenTelemetry SDK, among others). This clears
+  every reported Go standard library vulnerability and takes `govulncheck`
+  from 117 reachable findings to 14. The remaining findings need the pinned
+  OpenTelemetry collector v0.87 line and the `runc`/`ebpf` dependencies of
+  `pyroscope.ebpf` to be upgraded, or have no upstream fix yet (`loki`, `pgx`).
+
+- The TLS listener used by the agent's HTTP and gRPC servers now advertises
+  ALPN `h2` and `http/1.1`, which gRPC 1.67+ requires. Restrict GitHub workflow
+  tokens to `contents: read` where write access is not needed.
+
 ### Bugfixes
 
 - Update `pyroscope.ebpf` to fix a logical bug causing to profile to many kthreads instead of regular processes https://github.com/grafana/pyroscope/pull/2778 (@korniltsev)

@@ -2,6 +2,7 @@ package app_agent_receiver
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -74,6 +75,7 @@ type RealSourceMapStore struct {
 	httpClient    httpClient
 	fileService   fileService
 	config        SourceMapConfig
+	allow         *hostAllowlist
 	cache         map[string]*SourceMap
 	fileLocations []*sourcemapFileLocation
 	metrics       *sourceMapMetrics
@@ -82,9 +84,22 @@ type RealSourceMapStore struct {
 // NewSourceMapStore creates an instance of SourceMapStore.
 // httpClient and fileService will be instantiated to defaults if nil is provided
 func NewSourceMapStore(l log.Logger, config SourceMapConfig, reg prometheus.Registerer, httpClient httpClient, fileService fileService) SourceMapStore {
+	// UnmarshalYAML rejects invalid entries, so the error is ignored here.
+	allowlist, _ := newHostAllowlist(config.DownloadAllowedHosts)
+
 	if httpClient == nil {
 		httpClient = &http.Client{
 			Timeout: config.DownloadTimeout,
+			// Every redirect hop must also be on the allowlist.
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 5 {
+					return errors.New("stopped after 5 redirects")
+				}
+				if !allowlist.allowed(req.URL.String()) {
+					return fmt.Errorf("redirect to %q blocked: host not in download_allowed_hosts", req.URL.Host)
+				}
+				return nil
+			},
 		}
 	}
 
@@ -127,13 +142,21 @@ func NewSourceMapStore(l log.Logger, config SourceMapConfig, reg prometheus.Regi
 		httpClient:    httpClient,
 		fileService:   fileService,
 		config:        config,
+		allow:         allowlist,
 		cache:         make(map[string]*SourceMap),
 		metrics:       metrics,
 		fileLocations: fileLocations,
 	}
 }
 
+// maxDownloadSize caps how much of a remote file is read into memory.
+const maxDownloadSize = 50 << 20
+
 func (store *RealSourceMapStore) downloadFileContents(url string) ([]byte, error) {
+	if !store.allow.allowed(url) {
+		store.metrics.downloads.WithLabelValues(getOrigin(url), "blocked").Inc()
+		return nil, fmt.Errorf("download of %q blocked: host not in download_allowed_hosts", url)
+	}
 	resp, err := store.httpClient.Get(url)
 	if err != nil {
 		store.metrics.downloads.WithLabelValues(getOrigin(url), "?").Inc()
@@ -144,9 +167,12 @@ func (store *RealSourceMapStore) downloadFileContents(url string) ([]byte, error
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("unexpected status %v", resp.StatusCode)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadSize+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(body) > maxDownloadSize {
+		return nil, fmt.Errorf("response from %q exceeds %d bytes", url, maxDownloadSize)
 	}
 	return body, nil
 }
@@ -251,7 +277,7 @@ func (store *RealSourceMapStore) getSourceMapContent(sourceURL string, release s
 	}
 
 	//attempt to download
-	if strings.HasPrefix(sourceURL, "http") && urlMatchesOrigins(sourceURL, store.config.DownloadFromOrigins) {
+	if store.config.Download && strings.HasPrefix(sourceURL, "http") && urlMatchesOrigins(sourceURL, store.config.DownloadFromOrigins) {
 		return store.downloadSourceMapContent(sourceURL)
 	}
 	return nil, "", nil

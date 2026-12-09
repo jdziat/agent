@@ -65,10 +65,11 @@ type SourceMapFileLocation struct {
 
 // SourceMapConfig configure source map locations
 type SourceMapConfig struct {
-	Download            bool                    `yaml:"download"`
-	DownloadFromOrigins []string                `yaml:"download_origins,omitempty"`
-	DownloadTimeout     time.Duration           `yaml:"download_timeout,omitempty"`
-	FileSystem          []SourceMapFileLocation `yaml:"filesystem,omitempty"`
+	Download             bool                    `yaml:"download"`
+	DownloadFromOrigins  []string                `yaml:"download_origins,omitempty"`
+	DownloadAllowedHosts []string                `yaml:"download_allowed_hosts,omitempty"`
+	DownloadTimeout      time.Duration           `yaml:"download_timeout,omitempty"`
+	FileSystem           []SourceMapFileLocation `yaml:"filesystem,omitempty"`
 }
 
 // Config is the configuration struct of the
@@ -88,7 +89,11 @@ func (c *Config) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	*c = DefaultConfig
 	c.LogsLabels = make(map[string]string)
 	type plain Config
-	return unmarshal((*plain)(c))
+	if err := unmarshal((*plain)(c)); err != nil {
+		return err
+	}
+	_, err := newHostAllowlist(c.SourceMaps.DownloadAllowedHosts)
+	return err
 }
 
 // IntegrationName is the name of this integration
