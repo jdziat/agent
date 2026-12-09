@@ -4,14 +4,22 @@ import (
 	"fmt"
 
 	"go.opentelemetry.io/collector/featuregate"
-	_ "go.opentelemetry.io/collector/obsreport"
 )
 
 // Enables a set of feature gates in Otel's Global Feature Gate Registry.
 func EnableOtelFeatureGates(fgNames ...string) error {
 	fgReg := featuregate.GlobalRegistry()
 
+	// Gates which graduated to stable (and were then removed) are no longer
+	// registered; skip them rather than failing, since their behavior is
+	// always on.
+	registered := map[string]struct{}{}
+	fgReg.VisitAll(func(g *featuregate.Gate) { registered[g.ID()] = struct{}{} })
+
 	for _, fg := range fgNames {
+		if _, ok := registered[fg]; !ok {
+			continue
+		}
 		err := fgReg.Set(fg, true)
 		if err != nil {
 			return fmt.Errorf("error setting Otel feature gate: %w", err)
