@@ -2,6 +2,7 @@ package receiver
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -82,6 +83,7 @@ type sourceMapsStoreImpl struct {
 	cli     httpClient
 	fs      fileService
 	args    SourceMapsArguments
+	allow   *hostAllowlist
 	metrics *sourceMapMetrics
 	locs    []*sourcemapFileLocation
 
@@ -98,8 +100,24 @@ func newSourceMapsStore(log log.Logger, args SourceMapsArguments, metrics *sourc
 	// or to find a way to inject a download timeout without modifying the http
 	// client.
 
+	// Arguments.Validate rejects invalid entries, so the error is ignored here.
+	allowlist, _ := newHostAllowlist(args.DownloadAllowedHosts)
+
 	if cli == nil {
-		cli = &http.Client{Timeout: args.DownloadTimeout}
+		cli = &http.Client{
+			Timeout: args.DownloadTimeout,
+			// Every redirect hop must also be on the allowlist, otherwise an
+			// allowed host could bounce the agent to an internal address.
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 5 {
+					return errors.New("stopped after 5 redirects")
+				}
+				if !allowlist.allowed(req.URL.String()) {
+					return fmt.Errorf("redirect to %q blocked: host not in download_allowed_hosts", req.URL.Host)
+				}
+				return nil
+			},
+		}
 	}
 	if fs == nil {
 		fs = osFileService{}
@@ -123,6 +141,7 @@ func newSourceMapsStore(log log.Logger, args SourceMapsArguments, metrics *sourc
 		cli:     cli,
 		fs:      fs,
 		args:    args,
+		allow:   allowlist,
 		cache:   make(map[string]*sourcemap.Consumer),
 		metrics: metrics,
 		locs:    locs,
@@ -174,8 +193,7 @@ func (store *sourceMapsStoreImpl) getSourceMapContent(sourceURL string, release 
 
 	// Attempt to download the sourcemap.
 	//
-	// TODO(rfratto): check if downloading is enabled.
-	if strings.HasPrefix(sourceURL, "http") && urlMatchesOrigins(sourceURL, store.args.DownloadFromOrigins) {
+	if store.args.Download && strings.HasPrefix(sourceURL, "http") && urlMatchesOrigins(sourceURL, store.args.DownloadFromOrigins) {
 		return store.downloadSourceMapContent(sourceURL)
 	}
 	return nil, "", nil
@@ -275,7 +293,14 @@ func (store *sourceMapsStoreImpl) downloadSourceMapContent(sourceURL string) (co
 	return result, resolvedSourceMapURL, nil
 }
 
+// maxDownloadSize caps how much of a remote file is read into memory.
+const maxDownloadSize = 50 << 20
+
 func (store *sourceMapsStoreImpl) downloadFileContents(url string) ([]byte, error) {
+	if !store.allow.allowed(url) {
+		store.metrics.downloads.WithLabelValues(getOrigin(url), "blocked").Inc()
+		return nil, fmt.Errorf("download of %q blocked: host not in download_allowed_hosts", url)
+	}
 	resp, err := store.cli.Get(url)
 	if err != nil {
 		store.metrics.downloads.WithLabelValues(getOrigin(url), "?").Inc()
@@ -288,9 +313,12 @@ func (store *sourceMapsStoreImpl) downloadFileContents(url string) ([]byte, erro
 		return nil, fmt.Errorf("unexpected status %v", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadSize+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(body) > maxDownloadSize {
+		return nil, fmt.Errorf("response from %q exceeds %d bytes", url, maxDownloadSize)
 	}
 	return body, nil
 }

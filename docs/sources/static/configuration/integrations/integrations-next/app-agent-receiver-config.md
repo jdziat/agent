@@ -92,6 +92,11 @@ These are the options you have for configuring the app_agent_receiver integratio
 # List of HTTP origins to download sourcemaps for
 [download_origins: []<string> | default = ["*"]]
 
+# DNS names sourcemaps may be downloaded from, e.g. "dziat.com" or
+# "*.dziat.com" (subdomains only). Applied to the script URL, the sourcemap URL
+# and every redirect. When empty, only download_origins applies.
+[download_allowed_hosts: []<string>]
+
 # Timeout for downloading compiled sources and sourcemaps
 [download_timeout: <duration> | default = "1s"]
 

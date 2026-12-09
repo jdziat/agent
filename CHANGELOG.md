@@ -35,6 +35,17 @@ Main (unreleased)
 - Added links between compatible components in the documentation to make it
   easier to discover them. (@thampiotr)
 
+- Add `download_allowed_hosts` to `faro.receiver` (and the static mode
+  `app_agent_receiver` integration) to restrict sourcemap downloads to
+  allowlisted DNS names such as `dziat.com` or `*.dziat.com`. The allowlist is
+  also enforced on sourcemap URLs found in downloaded scripts and on redirects.
+  The `download` argument is now honored, and downloads are capped at 50 MiB.
+
+- Update `godeltaprof`, `grpc`, `klauspost/compress`, `andybalholm/brotli`,
+  `containerd`, `go-billy` and `mongo-driver` to patched releases that remain
+  compatible with Go 1.21, and restrict GitHub workflow tokens to
+  `contents: read` where write access is not needed.
+
 ### Bugfixes
 
 - Update `pyroscope.ebpf` to fix a logical bug causing to profile to many kthreads instead of regular processes https://github.com/grafana/pyroscope/pull/2778 (@korniltsev)

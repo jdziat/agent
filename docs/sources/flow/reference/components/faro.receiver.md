@@ -118,6 +118,7 @@ Name | Type | Description | Default | Required
 ---- | ---- | ----------- | ------- | --------
 `download` | `bool` | Whether to download sourcemaps. | `true` | no
 `download_from_origins` | `list(string)` | Which origins to download sourcemaps from. | `["*"]` | no
+`download_allowed_hosts` | `list(string)` | DNS names sourcemaps may be downloaded from. | `[]` | no
 `download_timeout` | `duration` | Timeout when downloading sourcemaps. | `"1s"` | no
 
 When exceptions are sent to the `faro.receiver` component, it can download
@@ -128,6 +129,17 @@ The `download_from_origins` argument determines which origins a sourcemap may
 be downloaded from. The origin is attached to the URL that a browser is sending
 telemetry data from. The default value, `["*"]`, enables downloading sourcemaps
 from all origins. The `*` character indicates a wildcard.
+
+The `download_allowed_hosts` argument restricts downloads to specific DNS
+names. Each entry is either an exact hostname such as `"dziat.com"`, or a
+wildcard such as `"*.dziat.com"` which matches subdomains of any depth but not
+`dziat.com` itself. Entries must be bare hostnames: schemes, ports and paths
+are rejected. Matching is done on the parsed hostname, so
+`https://dziat.com.example.net` does not match `"dziat.com"`. The allowlist is
+applied to the script URL, to the sourcemap URL referenced by that script, and
+to every HTTP redirect. When empty, only `download_from_origins` applies. Setting
+`download_allowed_hosts` is recommended, since otherwise any client able to
+reach the receiver can cause the agent to issue requests to arbitrary hosts.
 
 By default, sourcemap downloads are subject to a timeout of `"1s"`, specified
 by the `download_timeout` argument. Setting `download_timeout` to `"0s"`
