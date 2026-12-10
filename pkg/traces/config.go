@@ -22,6 +22,7 @@ import (
 	"github.com/open-telemetry/opentelemetry-collector-contrib/extension/oauth2clientauthextension"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/jaegerreceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kafkareceiver"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/opencensusreceiver"
@@ -55,6 +56,7 @@ const (
 	spanMetricsPipelineType     = "metrics"
 	spanMetricsPipelineName     = "spanmetrics"
 	spanMetricsConnectorName    = "spanmetrics"
+	spanMetricsTransformName    = "transform/spanmetrics"
 	spanMetricsPipelineFullName = spanMetricsPipelineType + "/" + spanMetricsPipelineName
 
 	// defaultDecisionWait is the default time to wait for a trace before making a sampling decision
@@ -767,6 +769,9 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 				"endpoint":     c.SpanMetrics.HandlerEndpoint,
 				"namespace":    namespace,
 				"const_labels": c.SpanMetrics.ConstLabels,
+				// Metric names are already final (see the spanmetrics transform
+				// below), so do not let the exporter append unit or type suffixes.
+				"add_metric_suffixes": false,
 			}
 		} else {
 			return nil, fmt.Errorf("must specify a prometheus instance or a metrics handler endpoint to export the metrics")
@@ -802,9 +807,34 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 		}
 		connectors[spanMetricsConnectorName] = spanMetrics
 
+		// The span metrics processor used by earlier versions emitted
+		// calls_total and latency with an "operation" label. The connector emits
+		// calls and duration with a "span.name" label. Restore the old names so
+		// existing dashboards and alerts keep working.
+		processors[spanMetricsTransformName] = map[string]interface{}{
+			"error_mode": "ignore",
+			"metric_statements": []interface{}{
+				map[string]interface{}{
+					"context": "metric",
+					"statements": []interface{}{
+						`set(name, "calls_total") where name == "calls"`,
+						`set(name, "latency") where name == "duration"`,
+					},
+				},
+				map[string]interface{}{
+					"context": "datapoint",
+					"statements": []interface{}{
+						`set(attributes["operation"], attributes["span.name"]) where attributes["span.name"] != nil`,
+						`delete_key(attributes, "span.name")`,
+					},
+				},
+			},
+		}
+
 		pipelines[spanMetricsPipelineFullName] = map[string]interface{}{
-			"receivers": []string{spanMetricsConnectorName},
-			"exporters": []string{exporterName},
+			"receivers":  []string{spanMetricsConnectorName},
+			"processors": []string{spanMetricsTransformName},
+			"exporters":  []string{exporterName},
 		}
 	}
 
@@ -970,6 +1000,7 @@ func tracingFactories() (otelcol.Factories, error) {
 		promsdprocessor.NewFactory(),
 		automaticloggingprocessor.NewFactory(),
 		tailsamplingprocessor.NewFactory(),
+		transformprocessor.NewFactory(),
 		servicegraphprocessor.NewFactory(),
 	)
 	if err != nil {

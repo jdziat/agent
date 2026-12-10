@@ -564,7 +564,18 @@ exporters:
   remote_write:
     namespace: traces_spanmetrics
     metrics_instance: traces
-processors: {}
+processors:
+  transform/spanmetrics:
+    error_mode: ignore
+    metric_statements:
+      - context: metric
+        statements:
+          - 'set(name, "calls_total") where name == "calls"'
+          - 'set(name, "latency") where name == "duration"'
+      - context: datapoint
+        statements:
+          - 'set(attributes["operation"], attributes["span.name"]) where attributes["span.name"] != nil'
+          - 'delete_key(attributes, "span.name")'
 connectors:
   spanmetrics:
     histogram:
@@ -587,6 +598,7 @@ service:
       receivers: ["push_receiver", "jaeger"]
     metrics/spanmetrics:
       exporters: ["remote_write"]
+      processors: ["transform/spanmetrics"]
       receivers: ["spanmetrics"]
 `,
 		},
@@ -617,7 +629,19 @@ exporters:
   prometheus:
     endpoint: "0.0.0.0:8889"
     namespace: traces_spanmetrics
-processors: {}
+    add_metric_suffixes: false
+processors:
+  transform/spanmetrics:
+    error_mode: ignore
+    metric_statements:
+      - context: metric
+        statements:
+          - 'set(name, "calls_total") where name == "calls"'
+          - 'set(name, "latency") where name == "duration"'
+      - context: datapoint
+        statements:
+          - 'set(attributes["operation"], attributes["span.name"]) where attributes["span.name"] != nil'
+          - 'delete_key(attributes, "span.name")'
 connectors:
   spanmetrics:
     namespace: ""
@@ -631,6 +655,7 @@ service:
       receivers: ["push_receiver", "jaeger"]
     metrics/spanmetrics:
       exporters: ["prometheus"]
+      processors: ["transform/spanmetrics"]
       receivers: ["spanmetrics"]
 `,
 		},
