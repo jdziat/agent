@@ -2,6 +2,9 @@ package traces
 
 import (
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -190,4 +193,95 @@ func testJaegerTracer(t *testing.T) opentracing.Tracer {
 	})
 
 	return tr
+}
+
+// TestSpanmetricsLegacyMetricNames runs a real instance and scrapes the span
+// metrics Prometheus endpoint. Dashboards and alerts built for the span metrics
+// processor depend on calls_total, latency_* and the "operation" label, so this
+// guards the renaming done for the span metrics connector.
+func TestSpanmetricsLegacyMetricNames(t *testing.T) {
+	// The test server only needs to accept the exported spans. Its callback must
+	// not block, otherwise shutting the server down would wait forever.
+	tracesAddr := traceutils.NewTestServer(t, func(ptrace.Traces) {})
+
+	metricsAddr := freeLocalAddr(t)
+	tracesCfgText := util.Untab(fmt.Sprintf(`
+configs:
+- name: default
+  receivers:
+    jaeger:
+      protocols:
+        thrift_compact:
+  remote_write:
+  	- endpoint: %s
+      insecure: true
+  batch:
+    timeout: 100ms
+    send_batch_size: 1
+  spanmetrics:
+    handler_endpoint: %s
+    latency_histogram_buckets: [1ms, 100ms]
+    dimensions:
+      - name: http.method
+        default: GET
+	`, tracesAddr, metricsAddr))
+
+	var cfg Config
+	dec := yaml.NewDecoder(strings.NewReader(tracesCfgText))
+	dec.SetStrict(true)
+	require.NoError(t, dec.Decode(&cfg))
+
+	traces, err := New(nil, nil, prometheus.NewRegistry(), cfg, &server.HookLogger{})
+	require.NoError(t, err)
+	t.Cleanup(traces.Stop)
+
+	tr := testJaegerTracer(t)
+	require.Eventually(t, func() bool {
+		span := tr.StartSpan("test-span")
+		span.Finish()
+
+		resp, err := http.Get("http://" + metricsAddr + "/metrics")
+		if err != nil {
+			return false
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		return err == nil && strings.Contains(string(body), "traces_spanmetrics_calls_total")
+	}, 30*time.Second, 200*time.Millisecond, "span metrics never became available")
+
+	resp, err := http.Get("http://" + metricsAddr + "/metrics")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	metrics := string(body)
+
+	for _, want := range []string{
+		"traces_spanmetrics_calls_total{",
+		"traces_spanmetrics_latency_bucket{",
+		"traces_spanmetrics_latency_sum{",
+		"traces_spanmetrics_latency_count{",
+		`operation="test-span"`,
+		`service_name="TestTraces"`,
+		`span_kind="SPAN_KIND_UNSPECIFIED"`,
+		`status_code="STATUS_CODE_UNSET"`,
+		`http_method="GET"`,
+	} {
+		require.Contains(t, metrics, want)
+	}
+	for _, unwanted := range []string{
+		"traces_spanmetrics_calls{",
+		"traces_spanmetrics_duration",
+		"span_name=",
+	} {
+		require.NotContains(t, metrics, unwanted)
+	}
+}
+
+func freeLocalAddr(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer l.Close()
+	return l.Addr().String()
 }
