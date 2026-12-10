@@ -64,13 +64,22 @@ func (args *Arguments) Validate() error {
 
 // Convert implements processor.Arguments.
 func (args Arguments) Convert() (otelcomponent.Config, error) {
-	return &probabilisticsamplerprocessor.Config{
-		SamplingPercentage: args.SamplingPercentage,
-		HashSeed:           args.HashSeed,
-		AttributeSource:    probabilisticsamplerprocessor.AttributeSource(args.AttributeSource),
-		FromAttribute:      args.FromAttribute,
-		SamplingPriority:   args.SamplingPriority,
-	}, nil
+	// Start from the upstream defaults so that settings introduced after this
+	// component was written (such as sampling_precision) have valid values.
+	cfg := probabilisticsamplerprocessor.NewFactory().CreateDefaultConfig().(*probabilisticsamplerprocessor.Config)
+
+	cfg.SamplingPercentage = args.SamplingPercentage
+	cfg.HashSeed = args.HashSeed
+	cfg.AttributeSource = probabilisticsamplerprocessor.AttributeSource(args.AttributeSource)
+	cfg.FromAttribute = args.FromAttribute
+	cfg.SamplingPriority = args.SamplingPriority
+
+	// Keep records which cannot be sampled (for example, because they carry no
+	// randomness), matching the behavior before fail_closed was introduced
+	// upstream.
+	cfg.FailClosed = false
+
+	return cfg, nil
 }
 
 // Extensions implements processor.Arguments.

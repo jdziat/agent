@@ -170,9 +170,9 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 	require.Equal(t, "pass", string(otelArgs.Password))
 	require.Equal(t, "http://localhost:1234", otelArgs.Endpoint)
 
-	require.Equal(t, 2*time.Minute, otelArgs.ScraperControllerSettings.CollectionInterval)
-	require.Equal(t, time.Second, otelArgs.ScraperControllerSettings.InitialDelay)
-	require.Equal(t, 0*time.Second, otelArgs.ScraperControllerSettings.Timeout)
+	require.Equal(t, 2*time.Minute, otelArgs.ControllerConfig.CollectionInterval)
+	require.Equal(t, time.Second, otelArgs.ControllerConfig.InitialDelay)
+	require.Equal(t, 0*time.Second, otelArgs.ControllerConfig.Timeout)
 
 	// Verify ResourceAttributesConfig fields
 	require.True(t, otelArgs.ResourceAttributes.VcenterClusterName.Enabled)
@@ -189,7 +189,6 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 	require.True(t, otelArgs.Metrics.VcenterClusterHostCount.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterClusterMemoryEffective.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterClusterMemoryLimit.Enabled)
-	require.True(t, otelArgs.Metrics.VcenterClusterMemoryUsed.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterClusterVMCount.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterDatastoreDiskUsage.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterDatastoreDiskUtilization.Enabled)
@@ -200,8 +199,6 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 	require.True(t, otelArgs.Metrics.VcenterHostDiskThroughput.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterHostMemoryUsage.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterHostMemoryUtilization.Enabled)
-	require.True(t, otelArgs.Metrics.VcenterHostNetworkPacketCount.Enabled)
-	require.True(t, otelArgs.Metrics.VcenterHostNetworkPacketErrors.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterHostNetworkThroughput.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterHostNetworkUsage.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterResourcePoolCPUShares.Enabled)
@@ -220,7 +217,6 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 	require.True(t, otelArgs.Metrics.VcenterVMMemorySwappedSsd.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterVMMemoryUsage.Enabled)
 	require.False(t, otelArgs.Metrics.VcenterVMMemoryUtilization.Enabled)
-	require.True(t, otelArgs.Metrics.VcenterVMNetworkPacketCount.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterVMNetworkThroughput.Enabled)
 	require.True(t, otelArgs.Metrics.VcenterVMNetworkUsage.Enabled)
 }

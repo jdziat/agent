@@ -54,11 +54,13 @@ type automaticLoggingProcessor struct {
 	logger log.Logger
 }
 
+var errNilNextConsumer = errors.New("nil next Consumer")
+
 func newTraceProcessor(nextConsumer consumer.Traces, cfg *AutomaticLoggingConfig) (processor.Traces, error) {
 	logger := log.With(util.Logger, "component", "traces automatic logging")
 
 	if nextConsumer == nil {
-		return nil, component.ErrNilNextConsumer
+		return nil, errNilNextConsumer
 	}
 
 	if !cfg.Roots && !cfg.Processes && !cfg.Spans {

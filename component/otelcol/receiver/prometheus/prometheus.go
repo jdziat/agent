@@ -102,17 +102,13 @@ func (c *Component) Update(newConfig component.Arguments) error {
 
 		gcInterval = 5 * time.Minute
 	)
-	settings := otelreceiver.CreateSettings{
+	settings := otelreceiver.Settings{
 		TelemetrySettings: otelcomponent.TelemetrySettings{
 			Logger: zapadapter.New(c.opts.Logger),
 
 			// TODO(tpaschalis): expose tracing and logging statistics.
 			TracerProvider: traceNoop.NewTracerProvider(),
 			MeterProvider:  metricNoop.NewMeterProvider(),
-
-			ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-				return nil
-			},
 		},
 
 		BuildInfo: otelcomponent.BuildInfo{
@@ -129,7 +125,7 @@ func (c *Component) Update(newConfig component.Arguments) error {
 		gcInterval,
 		useStartTimeMetric,
 		startTimeMetricRegex,
-		otelcomponent.NewID(otelcomponent.Type(c.opts.ID)),
+		otelcomponent.NewIDWithName(otelcomponent.MustNewType("flow_component"), c.opts.ID),
 		labels.Labels{},
 	)
 	if err != nil {

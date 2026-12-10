@@ -552,7 +552,6 @@ spanmetrics:
 			expectedConfig: `
 receivers:
   push_receiver: {}
-  noop:
   jaeger:
     protocols:
       grpc:
@@ -565,14 +564,17 @@ exporters:
   remote_write:
     namespace: traces_spanmetrics
     metrics_instance: traces
-processors:
+processors: {}
+connectors:
   spanmetrics:
-    metrics_exporter: remote_write
-    latency_histogram_buckets: [2ms, 6ms, 10ms, 100ms, 250ms]
+    histogram:
+      explicit:
+        buckets: [2ms, 6ms, 10ms, 100ms, 250ms]
     dimensions:
       - name: http.method
         default: GET
       - name: http.status_code
+    namespace: ""
     dimensions_cache_size: 10000
     aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
     metrics_flush_interval: 20s
@@ -580,12 +582,12 @@ extensions: {}
 service:
   pipelines:
     traces:
-      exporters: ["otlp/0"]
-      processors: ["spanmetrics"]
+      exporters: ["otlp/0", "spanmetrics"]
+      processors: []
       receivers: ["push_receiver", "jaeger"]
     metrics/spanmetrics:
       exporters: ["remote_write"]
-      receivers: ["noop"]
+      receivers: ["spanmetrics"]
 `,
 		},
 		{
@@ -603,7 +605,6 @@ spanmetrics:
 			expectedConfig: `
 receivers:
   push_receiver: {}
-  noop:
   jaeger:
     protocols:
       grpc:
@@ -616,25 +617,21 @@ exporters:
   prometheus:
     endpoint: "0.0.0.0:8889"
     namespace: traces_spanmetrics
-processors:
+processors: {}
+connectors:
   spanmetrics:
-    metrics_exporter: prometheus
-    latency_histogram_buckets: {}
-    dimensions: {}
-    aggregation_temporality: AGGREGATION_TEMPORALITY_CUMULATIVE
+    namespace: ""
     metrics_flush_interval: 15s
-    dimensions_cache_size: 1000
-
 extensions: {}
 service:
   pipelines:
     traces:
-      exporters: ["otlp/0"]
-      processors: ["spanmetrics"]
+      exporters: ["otlp/0", "spanmetrics"]
+      processors: []
       receivers: ["push_receiver", "jaeger"]
     metrics/spanmetrics:
       exporters: ["prometheus"]
-      receivers: ["noop"]
+      receivers: ["spanmetrics"]
 `,
 		},
 		{
@@ -805,14 +802,14 @@ exporters:
       otlp:
         tls:
           insecure: true
-        endpoint: noop
+        endpoint: "placeholder:4317"
         retry_on_failure:
           max_elapsed_time: 60s
         compression: none
     resolver:
       dns:
         hostname: agent
-        port: 8282
+        port: "8282"
         interval: 12m
         timeout: 76s
 processors:
@@ -893,7 +890,7 @@ exporters:
       otlp:
         tls:
           insecure: true
-        endpoint: noop
+        endpoint: "placeholder:4317"
         retry_on_failure:
           max_elapsed_time: 60s
         compression: none
@@ -1079,7 +1076,6 @@ processors:
     scrape_configs:
       - im_a_scrape_config
     operation_type: update
-    pod_associations: {}
 extensions: {}
 service:
   pipelines:
@@ -1238,7 +1234,7 @@ extensions:
       ca_file: /var/lib/mycert.pem
       cert_file: certfile
       key_file: keyfile
-      min_version: 1.3
+      min_version: "1.3"
       reload_interval: 1h
 exporters:
   otlphttp/0:
@@ -1306,7 +1302,7 @@ extensions:
       ca_pem: test_secret_ca_pem_string
       cert_pem: test_secret_cert_pem_string
       key_pem: test_secret_key_pem_string
-      max_version: 1.2
+      max_version: "1.2"
       reload_interval: 1h
 exporters:
   otlphttp/0:
@@ -1558,7 +1554,7 @@ remote_write:
       x-some-header: Some value!
 `,
 			expectedProcessors: map[component.ID][]component.ID{
-				component.NewID("traces"): nil,
+				component.NewID(component.MustNewType("traces")): nil,
 			},
 		},
 		{
@@ -1602,15 +1598,14 @@ service_graphs:
   enabled: true
 `,
 			expectedProcessors: map[component.ID][]component.ID{
-				component.NewID("traces"): {
-					component.NewID("attributes"),
-					component.NewID("spanmetrics"),
-					component.NewID("service_graphs"),
-					component.NewID("tail_sampling"),
-					component.NewID("automatic_logging"),
-					component.NewID("batch"),
+				component.NewID(component.MustNewType("traces")): {
+					component.NewID(component.MustNewType("attributes")),
+					component.NewID(component.MustNewType("service_graphs")),
+					component.NewID(component.MustNewType("tail_sampling")),
+					component.NewID(component.MustNewType("automatic_logging")),
+					component.NewID(component.MustNewType("batch")),
 				},
-				component.NewIDWithName(spanMetricsPipelineType, spanMetricsPipelineName): nil,
+				component.NewIDWithName(component.MustNewType(spanMetricsPipelineType), spanMetricsPipelineName): nil,
 			},
 		},
 		{
@@ -1662,17 +1657,16 @@ service_graphs:
   enabled: true
 `,
 			expectedProcessors: map[component.ID][]component.ID{
-				component.NewIDWithName("traces", "0"): {
-					component.NewID("attributes"),
-					component.NewID("spanmetrics"),
+				component.NewIDWithName(component.MustNewType("traces"), "0"): {
+					component.NewID(component.MustNewType("attributes")),
 				},
-				component.NewIDWithName("traces", "1"): {
-					component.NewID("service_graphs"),
-					component.NewID("tail_sampling"),
-					component.NewID("automatic_logging"),
-					component.NewID("batch"),
+				component.NewIDWithName(component.MustNewType("traces"), "1"): {
+					component.NewID(component.MustNewType("service_graphs")),
+					component.NewID(component.MustNewType("tail_sampling")),
+					component.NewID(component.MustNewType("automatic_logging")),
+					component.NewID(component.MustNewType("batch")),
 				},
-				component.NewIDWithName(spanMetricsPipelineType, spanMetricsPipelineName): nil,
+				component.NewIDWithName(component.MustNewType(spanMetricsPipelineType), spanMetricsPipelineName): nil,
 			},
 		},
 		{
@@ -1713,15 +1707,14 @@ load_balancing:
       port: 4318
 `,
 			expectedProcessors: map[component.ID][]component.ID{
-				component.NewIDWithName("traces", "0"): {
-					component.NewID("attributes"),
-					component.NewID("spanmetrics"),
+				component.NewIDWithName(component.MustNewType("traces"), "0"): {
+					component.NewID(component.MustNewType("attributes")),
 				},
-				component.NewIDWithName("traces", "1"): {
-					component.NewID("automatic_logging"),
-					component.NewID("batch"),
+				component.NewIDWithName(component.MustNewType("traces"), "1"): {
+					component.NewID(component.MustNewType("automatic_logging")),
+					component.NewID(component.MustNewType("batch")),
 				},
-				component.NewIDWithName(spanMetricsPipelineType, spanMetricsPipelineName): nil,
+				component.NewIDWithName(component.MustNewType(spanMetricsPipelineType), spanMetricsPipelineName): nil,
 			},
 		},
 	}
@@ -1784,7 +1777,6 @@ func TestOrderProcessors(t *testing.T) {
 		},
 		{
 			processors: []string{
-				"spanmetrics",
 				"batch",
 				"tail_sampling",
 				"attributes",
@@ -1793,7 +1785,6 @@ func TestOrderProcessors(t *testing.T) {
 			expected: [][]string{
 				{
 					"attributes",
-					"spanmetrics",
 					"tail_sampling",
 					"automatic_logging",
 					"batch",
@@ -1809,7 +1800,6 @@ func TestOrderProcessors(t *testing.T) {
 		},
 		{
 			processors: []string{
-				"spanmetrics",
 				"batch",
 				"tail_sampling",
 				"attributes",
@@ -1819,7 +1809,6 @@ func TestOrderProcessors(t *testing.T) {
 			expected: [][]string{
 				{
 					"attributes",
-					"spanmetrics",
 				},
 				{
 					"tail_sampling",
@@ -1846,14 +1835,12 @@ func TestOrderProcessors(t *testing.T) {
 		},
 		{
 			processors: []string{
-				"spanmetrics",
 				"attributes",
 			},
 			splitPipelines: true,
 			expected: [][]string{
 				{
 					"attributes",
-					"spanmetrics",
 				},
 				{},
 			},
@@ -1893,7 +1880,7 @@ remote_write:
 	assert.Nil(t, err)
 	otel, err := cfg.otelConfig()
 	assert.Nil(t, err)
-	assert.Contains(t, otel.Service.Pipelines[component.NewID("traces")].Receivers, component.NewID(pushreceiver.TypeStr))
+	assert.Contains(t, otel.Service.Pipelines[component.NewID(component.MustNewType("traces"))].Receivers, component.NewID(component.MustNewType(pushreceiver.TypeStr)))
 }
 
 func TestUnmarshalYAMLEmptyOTLP(t *testing.T) {

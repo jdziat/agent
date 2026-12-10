@@ -44,9 +44,9 @@ func (c Comparer) Compare(families []*dto.MetricFamily, expect string) error {
 		buf bytes.Buffer
 	)
 	if c.OpenMetrics {
-		enc = expfmt.NewEncoder(&buf, expfmt.FmtOpenMetrics_1_0_0)
+		enc = expfmt.NewEncoder(&buf, expfmt.NewFormat(expfmt.TypeOpenMetrics))
 	} else {
-		enc = expfmt.NewEncoder(&buf, expfmt.FmtText)
+		enc = expfmt.NewEncoder(&buf, expfmt.NewFormat(expfmt.TypeTextPlain))
 	}
 	for _, f := range families {
 		if err := enc.Encode(f); err != nil {

@@ -74,11 +74,11 @@ func newTestEnvironment(t *testing.T, onTracesConsumer func(t otelconsumer.Trace
 			// Create a factory which always returns our instance of fakeReceiver
 			// defined above.
 			factory := otelreceiver.NewFactory(
-				"testcomponent",
+				otelcomponent.MustNewType("testcomponent"),
 				func() otelcomponent.Config { return nil },
 				otelreceiver.WithTraces(func(
 					_ context.Context,
-					_ otelreceiver.CreateSettings,
+					_ otelreceiver.Settings,
 					_ otelcomponent.Config,
 					t otelconsumer.Traces,
 				) (otelreceiver.Traces, error) {

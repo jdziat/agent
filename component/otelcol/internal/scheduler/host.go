@@ -5,14 +5,14 @@ import (
 	"github.com/grafana/agent/pkg/flow/logging/level"
 
 	otelcomponent "go.opentelemetry.io/collector/component"
-	otelextension "go.opentelemetry.io/collector/extension"
+	"go.opentelemetry.io/collector/component/componentstatus"
 )
 
 // Host implements otelcomponent.Host for Grafana Agent Flow.
 type Host struct {
 	log log.Logger
 
-	extensions map[otelcomponent.ID]otelextension.Extension
+	extensions map[otelcomponent.ID]otelcomponent.Component
 	exporters  map[otelcomponent.DataType]map[otelcomponent.ID]otelcomponent.Component
 }
 
@@ -29,7 +29,7 @@ func NewHost(l log.Logger, opts ...HostOption) *Host {
 type HostOption func(*Host)
 
 // WithHostExtensions provides a custom set of extensions to the Host.
-func WithHostExtensions(extensions map[otelcomponent.ID]otelextension.Extension) HostOption {
+func WithHostExtensions(extensions map[otelcomponent.ID]otelcomponent.Component) HostOption {
 	return func(h *Host) {
 		h.extensions = extensions
 	}
@@ -44,24 +44,23 @@ func WithHostExporters(exporters map[otelcomponent.DataType]map[otelcomponent.ID
 
 var _ otelcomponent.Host = (*Host)(nil)
 
-// ReportFatalError implements otelcomponent.Host.
-func (h *Host) ReportFatalError(err error) {
-	level.Error(h.log).Log("msg", "fatal error running component", "err", err)
-}
+var _ componentstatus.Reporter = (*Host)(nil)
 
-// GetFactory implements otelcomponent.Host.
-func (h *Host) GetFactory(kind otelcomponent.Kind, componentType otelcomponent.Type) otelcomponent.Factory {
-	// GetFactory is used for components to create other components. It's not
-	// clear if we want to allow this right now, so it's disabled.
-	return nil
+// Report implements componentstatus.Reporter. Fatal errors are logged;
+// other status events are currently ignored.
+func (h *Host) Report(ev *componentstatus.Event) {
+	if ev.Status() == componentstatus.StatusFatalError {
+		level.Error(h.log).Log("msg", "fatal error running component", "err", ev.Err())
+	}
 }
 
 // GetExtensions implements otelcomponent.Host.
-func (h *Host) GetExtensions() map[otelcomponent.ID]otelextension.Extension {
+func (h *Host) GetExtensions() map[otelcomponent.ID]otelcomponent.Component {
 	return h.extensions
 }
 
-// GetExporters implements otelcomponent.Host.
+// GetExporters returns the exporters available to the host. It is used by
+// components such as the spanmetrics connector.
 func (h *Host) GetExporters() map[otelcomponent.DataType]map[otelcomponent.ID]otelcomponent.Component {
 	return h.exporters
 }

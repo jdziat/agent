@@ -110,16 +110,12 @@ func (e *Extension) Update(args component.Arguments) error {
 		return err
 	}
 
-	settings := otelextension.CreateSettings{
+	settings := otelextension.Settings{
 		TelemetrySettings: otelcomponent.TelemetrySettings{
 			Logger: zapadapter.New(e.opts.Logger),
 
 			TracerProvider: e.opts.Tracer,
 			MeterProvider:  metric.NewMeterProvider(metric.WithReader(promExporter)),
-
-			ReportComponentStatus: func(*otelcomponent.StatusEvent) error {
-				return nil
-			},
 		},
 
 		BuildInfo: otelcomponent.BuildInfo{

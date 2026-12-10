@@ -34,12 +34,12 @@ type HTTPServerArguments struct {
 }
 
 // Convert converts args into the upstream type.
-func (args *HTTPServerArguments) Convert() *otelconfighttp.HTTPServerSettings {
+func (args *HTTPServerArguments) Convert() *otelconfighttp.ServerConfig {
 	if args == nil {
 		return nil
 	}
 
-	return &otelconfighttp.HTTPServerSettings{
+	return &otelconfighttp.ServerConfig{
 		Endpoint:           args.Endpoint,
 		TLSSetting:         args.TLS.Convert(),
 		CORS:               args.CORS.Convert(),
@@ -58,12 +58,12 @@ type CORSArguments struct {
 }
 
 // Convert converts args into the upstream type.
-func (args *CORSArguments) Convert() *otelconfighttp.CORSSettings {
+func (args *CORSArguments) Convert() *otelconfighttp.CORSConfig {
 	if args == nil {
 		return nil
 	}
 
-	return &otelconfighttp.CORSSettings{
+	return &otelconfighttp.CORSConfig{
 		AllowedOrigins: args.AllowedOrigins,
 		AllowedHeaders: args.AllowedHeaders,
 
@@ -97,7 +97,7 @@ type HTTPClientArguments struct {
 }
 
 // Convert converts args into the upstream type.
-func (args *HTTPClientArguments) Convert() *otelconfighttp.HTTPClientSettings {
+func (args *HTTPClientArguments) Convert() *otelconfighttp.ClientConfig {
 	if args == nil {
 		return nil
 	}
@@ -113,7 +113,7 @@ func (args *HTTPClientArguments) Convert() *otelconfighttp.HTTPClientSettings {
 		opaqueHeaders[headerName] = configopaque.String(headerVal)
 	}
 
-	return &otelconfighttp.HTTPClientSettings{
+	return &otelconfighttp.ClientConfig{
 		Endpoint: args.Endpoint,
 
 		Compression: args.Compression.Convert(),
