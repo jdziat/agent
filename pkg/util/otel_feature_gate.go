@@ -8,6 +8,15 @@ import (
 
 // Enables a set of feature gates in Otel's Global Feature Gate Registry.
 func EnableOtelFeatureGates(fgNames ...string) error {
+	return setOtelFeatureGates(true, fgNames...)
+}
+
+// Disables a set of feature gates in Otel's Global Feature Gate Registry.
+func DisableOtelFeatureGates(fgNames ...string) error {
+	return setOtelFeatureGates(false, fgNames...)
+}
+
+func setOtelFeatureGates(enabled bool, fgNames ...string) error {
 	fgReg := featuregate.GlobalRegistry()
 
 	// Gates which graduated to stable (and were then removed) are no longer
@@ -20,7 +29,7 @@ func EnableOtelFeatureGates(fgNames ...string) error {
 		if _, ok := registered[fg]; !ok {
 			continue
 		}
-		err := fgReg.Set(fg, true)
+		err := fgReg.Set(fg, enabled)
 		if err != nil {
 			return fmt.Errorf("error setting Otel feature gate: %w", err)
 		}
@@ -62,6 +71,16 @@ var (
 	flowModeOtelFeatureGates = []string{
 		"telemetry.useOtelForInternalMetrics",
 	}
+
+	// Feature gates which are enabled by default upstream, but which change the
+	// behavior of existing Flow configurations and so are kept disabled.
+	//
+	// "processor.transform.ConvertBetweenSumAndGaugeMetricContext" moves
+	// convert_sum_to_gauge and convert_gauge_to_sum from the datapoint context
+	// to the metric context in otelcol.processor.transform.
+	flowModeDisabledOtelFeatureGates = []string{
+		"processor.transform.ConvertBetweenSumAndGaugeMetricContext",
+	}
 )
 
 // Enables a set of feature gates which should always be enabled for Static mode.
@@ -69,7 +88,12 @@ func SetupStaticModeOtelFeatureGates() error {
 	return EnableOtelFeatureGates(staticModeOtelFeatureGates...)
 }
 
-// Enables a set of feature gates which should always be enabled for Flow mode.
+// Enables a set of feature gates which should always be enabled for Flow mode,
+// and disables the ones which would otherwise change the behavior of existing
+// configurations.
 func SetupFlowModeOtelFeatureGates() error {
-	return EnableOtelFeatureGates(flowModeOtelFeatureGates...)
+	if err := EnableOtelFeatureGates(flowModeOtelFeatureGates...); err != nil {
+		return err
+	}
+	return DisableOtelFeatureGates(flowModeDisabledOtelFeatureGates...)
 }

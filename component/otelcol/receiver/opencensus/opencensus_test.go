@@ -55,7 +55,7 @@ func TestDefaultArguments_UnmarshalRiver(t *testing.T) {
 
 	// Check the gRPC arguments
 	require.Equal(t, opencensus.DefaultArguments.GRPC.Endpoint, otelArgs.NetAddr.Endpoint)
-	require.Equal(t, opencensus.DefaultArguments.GRPC.Transport, otelArgs.NetAddr.Transport)
+	require.EqualValues(t, opencensus.DefaultArguments.GRPC.Transport, otelArgs.NetAddr.Transport)
 	require.Equal(t, int(opencensus.DefaultArguments.GRPC.ReadBufferSize), otelArgs.ReadBufferSize)
 }
 
@@ -81,7 +81,7 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 
 	// Check the gRPC arguments
 	require.Equal(t, otelArgs.NetAddr.Endpoint, httpAddr)
-	require.Equal(t, otelArgs.NetAddr.Transport, "tcp")
+	require.EqualValues(t, otelArgs.NetAddr.Transport, "tcp")
 
 	// Check the CORS arguments
 	require.Equal(t, len(otelArgs.CorsOrigins), 2)

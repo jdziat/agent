@@ -67,6 +67,9 @@ func (args Arguments) Convert() (otelcomponent.Config, error) {
 		TracesEndpoint:  args.TracesEndpoint,
 		MetricsEndpoint: args.MetricsEndpoint,
 		LogsEndpoint:    args.LogsEndpoint,
+		// The exporter always used protobuf; upstream now requires the encoding
+		// to be set explicitly.
+		Encoding: otlphttpexporter.EncodingProto,
 	}, nil
 }
 

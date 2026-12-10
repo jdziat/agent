@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -580,6 +581,28 @@ func (c *InstanceConfig) extensions() (map[string]interface{}, error) {
 	return extensions, nil
 }
 
+// stringifyDNSPort converts the port of a DNS resolver configuration to a
+// string. The documented agent configuration uses an integer, but the load
+// balancing exporter expects a string.
+func stringifyDNSPort(cfg interface{}) interface{} {
+	rv := reflect.ValueOf(cfg)
+	if rv.Kind() != reflect.Map {
+		return cfg
+	}
+
+	out := make(map[string]interface{}, rv.Len())
+	iter := rv.MapRange()
+	for iter.Next() {
+		out[fmt.Sprint(iter.Key().Interface())] = iter.Value().Interface()
+	}
+	if port, ok := out["port"]; ok && port != nil {
+		if _, isString := port.(string); !isString {
+			out["port"] = fmt.Sprint(port)
+		}
+	}
+	return out
+}
+
 func resolver(config map[string]interface{}) (map[string]interface{}, error) {
 	if len(config) == 0 {
 		return nil, fmt.Errorf("must configure one resolver (dns or static)")
@@ -587,7 +610,9 @@ func resolver(config map[string]interface{}) (map[string]interface{}, error) {
 	resolverCfg := make(map[string]interface{})
 	for typ, cfg := range config {
 		switch typ {
-		case dnsTagName, staticTagName:
+		case dnsTagName:
+			resolverCfg[typ] = stringifyDNSPort(cfg)
+		case staticTagName:
 			resolverCfg[typ] = cfg
 		case kubernetesTagName:
 			resolverCfg["k8s"] = cfg
@@ -600,8 +625,8 @@ func resolver(config map[string]interface{}) (map[string]interface{}, error) {
 
 func (c *InstanceConfig) loadBalancingExporter() (map[string]interface{}, error) {
 	exporter, err := exporter(RemoteWriteConfig{
-		// Endpoint is omitted in OTel load balancing exporter
-		Endpoint:    "noop",
+		// Endpoint is not used by the load balancing exporter, but is validated to be a host:port pair.
+		Endpoint:    "placeholder:4317",
 		Compression: c.LoadBalancing.Exporter.Compression,
 		Insecure:    c.LoadBalancing.Exporter.Insecure,
 		TLSConfig:   &prom_config.TLSConfig{InsecureSkipVerify: c.LoadBalancing.Exporter.InsecureSkipVerify},
@@ -750,14 +775,21 @@ func (c *InstanceConfig) otelConfig() (*otelcol.Config, error) {
 		// The span metrics connector is an exporter of the traces pipeline and
 		// the receiver of the metrics pipeline.
 		spanMetrics := map[string]interface{}{
-			"histogram": map[string]interface{}{
+			// The namespace is applied by the metrics exporter.
+			"namespace": "",
+			// The span metrics processor flushed every 15s; keep that as the
+			// default instead of the connector's 1m.
+			"metrics_flush_interval": 15 * time.Second,
+		}
+		if len(c.SpanMetrics.LatencyHistogramBuckets) > 0 {
+			spanMetrics["histogram"] = map[string]interface{}{
 				"explicit": map[string]interface{}{
 					"buckets": c.SpanMetrics.LatencyHistogramBuckets,
 				},
-			},
-			"dimensions": c.SpanMetrics.Dimensions,
-			// The namespace is applied by the metrics exporter.
-			"namespace": "",
+			}
+		}
+		if len(c.SpanMetrics.Dimensions) > 0 {
+			spanMetrics["dimensions"] = c.SpanMetrics.Dimensions
 		}
 		if c.SpanMetrics.AggregationTemporality != "" {
 			spanMetrics["aggregation_temporality"] = c.SpanMetrics.AggregationTemporality
@@ -1006,7 +1038,13 @@ func orderProcessors(processors []string, splitPipelines bool) [][]string {
 }
 
 func otelcolConfigFromStringMap(otelMapStructure map[string]interface{}, factories *otelcol.Factories) (*otelcol.Config, error) {
-	configMap := confmap.NewFromStringMap(otelMapStructure)
+	// confmap only accepts plain maps, slices and scalars. The map built by the
+	// agent contains typed structs and named map types, so convert it first.
+	normalized, err := normalizeConfigMap(otelMapStructure)
+	if err != nil {
+		return nil, fmt.Errorf("failed to normalize OTel config: %w", err)
+	}
+	configMap := confmap.NewFromStringMap(normalized)
 	otelCfg, err := otelcol.Unmarshal(configMap, *factories)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load OTel config: %w", err)
@@ -1026,6 +1064,91 @@ func otelcolConfigFromStringMap(otelMapStructure map[string]interface{}, factori
 	}
 
 	return &res, nil
+}
+
+// normalizeConfigMap converts arbitrary values (structs, pointers, named map
+// and slice types) found in m into the plain map[string]interface{},
+// []interface{} and scalar values that confmap expects.
+func normalizeConfigMap(m map[string]interface{}) (map[string]interface{}, error) {
+	out := make(map[string]interface{}, len(m))
+	for k, v := range m {
+		nv, err := normalizeConfigValue(v)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", k, err)
+		}
+		out[k] = nv
+	}
+	return out, nil
+}
+
+func normalizeConfigValue(v interface{}) (interface{}, error) {
+	if v == nil {
+		return nil, nil
+	}
+
+	switch v.(type) {
+	case string, bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64,
+		time.Duration:
+		return v, nil
+	}
+
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Ptr, reflect.Interface:
+		if rv.IsNil() {
+			return nil, nil
+		}
+		return normalizeConfigValue(rv.Elem().Interface())
+	case reflect.Map:
+		if rv.Type().Key().Kind() != reflect.String {
+			return v, nil
+		}
+		if rv.IsNil() {
+			return nil, nil
+		}
+		out := make(map[string]interface{}, rv.Len())
+		iter := rv.MapRange()
+		for iter.Next() {
+			nv, err := normalizeConfigValue(iter.Value().Interface())
+			if err != nil {
+				return nil, err
+			}
+			out[iter.Key().String()] = nv
+		}
+		return out, nil
+	case reflect.Slice, reflect.Array:
+		if rv.Kind() == reflect.Slice && rv.IsNil() {
+			return nil, nil
+		}
+		out := make([]interface{}, rv.Len())
+		for i := 0; i < rv.Len(); i++ {
+			nv, err := normalizeConfigValue(rv.Index(i).Interface())
+			if err != nil {
+				return nil, err
+			}
+			out[i] = nv
+		}
+		return out, nil
+	case reflect.Struct:
+		// Structs are converted through mapstructure, which understands the
+		// mapstructure tags used by collector configuration types.
+		var out map[string]interface{}
+		if err := mapstructure.Decode(v, &out); err != nil {
+			return nil, err
+		}
+		return normalizeConfigMap(out)
+	case reflect.String:
+		return rv.String(), nil
+	case reflect.Bool:
+		return rv.Bool(), nil
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return rv.Int(), nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return rv.Uint(), nil
+	case reflect.Float32, reflect.Float64:
+		return rv.Float(), nil
+	}
+	return v, nil
 }
 
 // Code taken from OTel's service/configcheck.go

@@ -174,8 +174,9 @@ func hasFieldOfType(obj interface{}, fieldType reflect.Type) bool {
 			return true
 		}
 
-		// If the field is a struct, recursively check its fields
-		if fv.Kind() == reflect.Struct {
+		// If the field is a struct, recursively check its fields. Unexported
+		// fields cannot be read through reflection, so they are skipped.
+		if fv.Kind() == reflect.Struct && fv.CanInterface() {
 			if hasFieldOfType(fv.Interface(), fieldType) {
 				return true
 			}

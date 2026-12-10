@@ -623,7 +623,7 @@ require (
 	github.com/drone/envsubst v1.0.3 // indirect
 	github.com/elastic/go-grok v0.3.1 // indirect
 	github.com/envoyproxy/go-control-plane/envoy v1.37.0 // indirect
-	github.com/expr-lang/expr v1.16.9 // indirect
+	github.com/expr-lang/expr v1.17.7 // indirect
 	github.com/fxamacker/cbor/v2 v2.7.0 // indirect
 	github.com/go-jose/go-jose/v3 v3.0.5 // indirect
 	github.com/go-openapi/runtime/server-middleware v0.30.0 // indirect

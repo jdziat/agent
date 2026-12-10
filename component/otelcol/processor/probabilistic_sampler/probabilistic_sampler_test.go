@@ -31,6 +31,7 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 				AttributeSource:    "traceID",
 				FromAttribute:      "",
 				SamplingPriority:   "",
+				SamplingPrecision:  4,
 			},
 		},
 		{
@@ -49,6 +50,7 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 				AttributeSource:    "record",
 				FromAttribute:      "logID",
 				SamplingPriority:   "priority",
+				SamplingPrecision:  4,
 			},
 		},
 		{
@@ -57,7 +59,7 @@ func TestArguments_UnmarshalRiver(t *testing.T) {
 					sampling_percentage = -1
 					output {}
 				`,
-			errorMsg: "negative sampling rate: -1.00",
+			errorMsg: "sampling rate is negative: -1.000000%",
 		},
 		{
 			testName: "Invalid AttributeSource",
@@ -152,6 +154,11 @@ func TestLogProcessing(t *testing.T) {
 						"value": {
 							"stringValue": "bar"
 						}
+					}, {
+						"key": "sampling.threshold",
+						"value": {
+							"stringValue": "0"
+						}
 					}]
 				}]
 			}]
@@ -187,7 +194,8 @@ func TestTraceProcessing(t *testing.T) {
 		"resourceSpans": [{
 			"scopeSpans": [{
 				"spans": [{
-					"name": "TestSpan"
+					"name": "TestSpan",
+					"traceState": "ot=rv:ffffffffffffff;th:0"
 				}]
 			}]
 		}]

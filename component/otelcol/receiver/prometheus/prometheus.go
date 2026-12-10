@@ -125,7 +125,7 @@ func (c *Component) Update(newConfig component.Arguments) error {
 		gcInterval,
 		useStartTimeMetric,
 		startTimeMetricRegex,
-		otelcomponent.NewID(otelcomponent.MustNewType(c.opts.ID)),
+		otelcomponent.NewIDWithName(otelcomponent.MustNewType("flow_component"), c.opts.ID),
 		labels.Labels{},
 	)
 	if err != nil {

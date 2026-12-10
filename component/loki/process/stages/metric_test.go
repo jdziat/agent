@@ -467,7 +467,16 @@ func TestMetricStage_Process(t *testing.T) {
 	out[0].Labels = labelFu
 	// Process the same extracted values again with different labels so we can verify proper metric/label assignments
 	_ = processEntries(metricStage, out...)
-	names := metricNames(metricsStageConfig)
+	// Newer client_golang versions fail when a requested metric name is not
+	// present in the registry. Counters that never fire (such as the
+	// contains_false counter above) are not exported, so only compare names that
+	// appear in the expected output.
+	var names []string
+	for _, name := range metricNames(metricsStageConfig) {
+		if strings.Contains(goldenMetrics, name+" ") || strings.Contains(goldenMetrics, name+"{") {
+			names = append(names, name)
+		}
+	}
 	if err := testutil.GatherAndCompare(registry,
 		strings.NewReader(goldenMetrics), names...); err != nil {
 		t.Fatalf("mismatch metrics: %v", err)

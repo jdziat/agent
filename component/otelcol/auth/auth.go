@@ -166,7 +166,7 @@ func (a *Auth) Update(args component.Arguments) error {
 	// Inform listeners that our handler changed.
 	a.opts.OnStateChange(Exports{
 		Handler: Handler{
-			ID:        otelcomponent.NewID(otelcomponent.MustNewType(a.opts.ID)),
+			ID:        otelcomponent.NewIDWithName(otelcomponent.MustNewType("flow_component"), a.opts.ID),
 			Extension: ext,
 		},
 	})
