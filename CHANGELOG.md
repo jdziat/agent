@@ -16,7 +16,11 @@ Main (unreleased)
   `app_agent_receiver` integration) to restrict sourcemap downloads to
   allowlisted DNS names such as `dziat.com` or `*.dziat.com`. The allowlist is
   also enforced on sourcemap URLs found in downloaded scripts and on redirects.
-  The `download` argument is now honored, and downloads are capped at 50 MiB.
+  A host that is not listed is never contacted. Entries need at least two
+  labels, so `localhost` is rejected, an IPv4 address matches only itself, and a
+  wildcard cannot end in a number. If an invalid list reaches the sourcemap
+  store, it refuses every download. The `download` argument is now honored, and
+  downloads are capped at 50 MiB.
 
 - Build with Go 1.26 and update vulnerable dependencies (`x/net`, `x/crypto`,
   `x/text`, `grpc`, `go-git`, `containerd`, `mongo-driver`, `klauspost/compress`,
