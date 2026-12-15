@@ -58,7 +58,7 @@ If you don't pass this argument, the [debugging UI][UI] won't be available outsi
 
 ## Run the patched jdziat image
 
-The `jdziat/grafana-agent` image on Docker Hub is built from this repository. It
+The `ghcr.io/jdziat/grafana-agent` image on the GitHub Container Registry is built from this repository. It
 includes the sourcemap download allowlist (`download_allowed_hosts` on
 `faro.receiver`), the OpenTelemetry Collector v0.108 upgrade and the dependency
 updates listed in the [CHANGELOG](https://github.com/jdziat/agent/blob/main/CHANGELOG.md).
@@ -69,7 +69,7 @@ docker run \
   -e AGENT_MODE=flow \
   -v <CONFIG_FILE_PATH>:/etc/agent/config.river \
   -p 12345:12345 \
-  jdziat/grafana-agent:latest \
+  ghcr.io/jdziat/grafana-agent:latest \
     run --server.http.listen-addr=0.0.0.0:12345 /etc/agent/config.river
 ```
 

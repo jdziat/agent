@@ -47,7 +47,7 @@ For the flags to work correctly, you must expose the paths on your Linux host to
 
 ## Run the patched jdziat image
 
-The `jdziat/grafana-agent` image on Docker Hub is built from this repository. It
+The `ghcr.io/jdziat/grafana-agent` image on the GitHub Container Registry is built from this repository. It
 includes the sourcemap download allowlist (`download_allowed_hosts` on the
 `app_agent_receiver` integration), the OpenTelemetry Collector v0.108 upgrade
 and the dependency updates listed in the [CHANGELOG][]. It is published for
@@ -57,7 +57,7 @@ and the dependency updates listed in the [CHANGELOG][]. It is published for
 docker run \
   -v WAL_DATA_DIRECTORY:/etc/agent/data \
   -v CONFIG_FILE_PATH:/etc/agent/agent.yaml \
-  jdziat/grafana-agent:latest
+  ghcr.io/jdziat/grafana-agent:latest
 ```
 
 [CHANGELOG]: https://github.com/jdziat/agent/blob/main/CHANGELOG.md
