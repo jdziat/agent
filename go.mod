@@ -809,7 +809,9 @@ replace github.com/alecthomas/units => github.com/alecthomas/units v0.0.0-202112
 
 replace github.com/aws/aws-sdk-go => github.com/aws/aws-sdk-go v1.45.24
 
-replace github.com/docker/docker => github.com/docker/docker v25.0.13+incompatible
+// This is the commit that GO-2026-7067 names as its fix on the moby 25.0 branch.
+// No tagged release has it. Switch to the tag when v25.0.19 or later exists.
+replace github.com/docker/docker => github.com/docker/docker v25.0.19-0.20260930191804-250d0dd1b699+incompatible
 
 replace github.com/fsnotify/fsnotify => github.com/fsnotify/fsnotify v1.6.0
 
