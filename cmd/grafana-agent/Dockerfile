@@ -4,7 +4,8 @@
 # default when running `docker buildx build` or when DOCKER_BUILDKIT=1 is set
 # in environment variables.
 
-FROM --platform=$BUILDPLATFORM grafana/agent-build-image:0.30.4 as build
+ARG BUILD_IMAGE=jdziat/agent-build-image:0.31.0
+FROM --platform=$BUILDPLATFORM ${BUILD_IMAGE} as build
 ARG BUILDPLATFORM
 ARG TARGETPLATFORM
 ARG TARGETOS

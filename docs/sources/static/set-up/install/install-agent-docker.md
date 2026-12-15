@@ -45,6 +45,23 @@ Replace `CONFIG_FILE_PATH` with the configuration file path on your Linux host s
 For the flags to work correctly, you must expose the paths on your Linux host to the Docker container through a bind mount.
 {{%/admonition %}}
 
+## Run the patched jdziat image
+
+The `jdziat/grafana-agent` image on Docker Hub is built from this repository. It
+includes the sourcemap download allowlist (`download_allowed_hosts` on the
+`app_agent_receiver` integration), the OpenTelemetry Collector v0.108 upgrade
+and the dependency updates listed in the [CHANGELOG][]. It is published for
+`linux/amd64` only.
+
+```shell
+docker run \
+  -v WAL_DATA_DIRECTORY:/etc/agent/data \
+  -v CONFIG_FILE_PATH:/etc/agent/agent.yaml \
+  jdziat/grafana-agent:latest
+```
+
+[CHANGELOG]: https://github.com/jdziat/agent/blob/main/CHANGELOG.md
+
 ## Run a Windows Docker container
 
 To run a Grafana Agent Docker container on Windows, run the following command in a Windows command prompt:

@@ -25,3 +25,14 @@ new build images to Docker Hub.
 
 A follow-up commit to use the newly pushed build images must be made.
 
+
+## Building the jdziat build image
+
+`cmd/grafana-agent/Dockerfile` takes the build image from the `BUILD_IMAGE`
+build argument, which defaults to `jdziat/agent-build-image:0.31.0`. The
+upstream `grafana/agent-build-image:0.30.4` ships Go 1.21 and cannot build this
+repository, which needs Go 1.26. To rebuild the Linux image:
+
+```shell
+DOCKER_BUILDKIT=1 docker build -t jdziat/agent-build-image:0.31.0 build-image
+```
