@@ -25,10 +25,11 @@ Main (unreleased)
   from 117 reachable findings to 4. `runc` 1.3 and `cilium/ebpf` 0.22 are
   adopted via vendored copies of the `grafana/cadvisor` fork and
   `pyroscope/ebpf` under `third_party/`. The build images use Go 1.26.12 and
-  `golang.org/x/net` is v0.64.0. `govulncheck` with Go 1.26.12 reports 6
-  remaining findings: `docker/docker`, the OpenTelemetry collector
-  `configgrpc` and `confighttp` modules (fixed only in the v1 line),
-  `gosnowflake`, `grafana/loki`, `pgx/v4` and `pgproto3/v2`.
+  `golang.org/x/net` is v0.64.0, and `docker/docker` is the patched v25.0.19
+  pre-release. `govulncheck` with Go 1.26.12 reports 5 remaining findings:
+  the OpenTelemetry collector `configgrpc` and `confighttp` modules (fixed only
+  in the v1 line), and `gosnowflake`, `grafana/loki`, `pgx/v4` and
+  `pgproto3/v2`, which have no upstream fix.
 
 - Update the OpenTelemetry Collector dependencies from v0.87 to v0.108, and the
   `grafana/opentelemetry-collector` fork to its `0.108.1-grafana` branch. This
