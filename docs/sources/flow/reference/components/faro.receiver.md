@@ -134,11 +134,14 @@ from all origins. The `*` character indicates a wildcard.
 The `download_allowed_hosts` argument restricts downloads to specific DNS
 names. Each entry is either an exact hostname such as `"dziat.com"`, or a
 wildcard such as `"*.dziat.com"` which matches subdomains of any depth but not
-`dziat.com` itself. Entries must be bare hostnames: schemes, ports and paths
-are rejected. Matching is done on the parsed hostname, so
+`dziat.com` itself. Entries must be bare hostnames with at least two labels:
+schemes, ports and paths are rejected, and so are single-label names such as
+`localhost`. An IPv4 address such as `"127.0.0.1"` is accepted and matches only
+that exact address. A wildcard cannot end in a number, so `"*.0.0.1"` is rejected. Matching is done on the parsed hostname, so
 `https://dziat.com.example.net` does not match `"dziat.com"`. The allowlist is
 applied to the script URL, to the sourcemap URL referenced by that script, and
-to every HTTP redirect. When empty, only `download_from_origins` applies. Setting
+to every HTTP redirect. A host that is not on the list is never contacted. When
+empty, only `download_from_origins` applies. Setting
 `download_allowed_hosts` is recommended, since otherwise any client able to
 reach the receiver can cause the agent to issue requests to arbitrary hosts.
 

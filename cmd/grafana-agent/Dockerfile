@@ -37,7 +37,8 @@ FROM public.ecr.aws/ubuntu/ubuntu:noble
 ARG UID=473
 ARG USERNAME="grafana-agent"
 
-LABEL org.opencontainers.image.source="https://github.com/grafana/agent"
+LABEL org.opencontainers.image.source="https://github.com/jdziat/agent" \
+      org.opencontainers.image.description="Grafana Agent with a sourcemap download allowlist, OpenTelemetry Collector 0.108 and CVE fixes"
 
 # Install dependencies needed at runtime.
 RUN apt-get update \
@@ -49,14 +50,15 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 
-COPY --from=build /src/agent/build/grafana-agent /bin/grafana-agent
-COPY cmd/grafana-agent/agent-local-config.yaml /etc/agent/agent.yaml
-
 # Create grafana-agent user in container, but do not set it as default
-RUN groupadd --gid $UID $USERNAME
-RUN useradd -m -u $UID -g $UID $USERNAME
-RUN chown -R $USERNAME:$USERNAME /etc/agent
-RUN chown -R $USERNAME:$USERNAME /bin/grafana-agent
+RUN groupadd --gid $UID $USERNAME \
+    && useradd -m -u $UID -g $UID $USERNAME \
+    && mkdir -p /etc/agent \
+    && chown $UID:$UID /etc/agent
+
+# Set the owner while copying. A separate chown layer would store the binary twice.
+COPY --from=build --chown=$UID:$UID /src/agent/build/grafana-agent /bin/grafana-agent
+COPY --chown=$UID:$UID cmd/grafana-agent/agent-local-config.yaml /etc/agent/agent.yaml
 
 ENTRYPOINT ["/bin/grafana-agent"]
 ENV AGENT_DEPLOY_MODE=docker

@@ -632,3 +632,23 @@ func Test_sourceMapsStore_downloadBlockedByAllowedHosts(t *testing.T) {
 	require.ErrorContains(t, err, "not in download_allowed_hosts")
 	require.Equal(t, []string{"https://cdn.dziat.com/app.js"}, cli.requests)
 }
+
+func Test_sourceMapsStore_invalidAllowlistFailsClosed(t *testing.T) {
+	cli := &mockHTTPClient{
+		responses: []struct {
+			*http.Response
+			error
+		}{{&http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString("//# sourceMappingURL=app.js.map\n"))}, nil}},
+	}
+	// "localhost" has one label, so the list is invalid. Arguments.Validate
+	// would reject it; a store built without Validate must not allow every host.
+	store := newSourceMapsStore(util.TestLogger(t), SourceMapsArguments{
+		Download:             true,
+		DownloadFromOrigins:  []string{"*"},
+		DownloadAllowedHosts: []string{"localhost"},
+	}, newSourceMapMetrics(prometheus.NewRegistry()), cli, &mockFileService{})
+
+	_, err := store.GetSourceMap("https://cdn.dziat.com/app.js", "1")
+	require.Error(t, err)
+	require.Empty(t, cli.requests, "nothing may be downloaded when the allowlist is invalid")
+}

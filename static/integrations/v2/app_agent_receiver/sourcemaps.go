@@ -84,8 +84,13 @@ type RealSourceMapStore struct {
 // NewSourceMapStore creates an instance of SourceMapStore.
 // httpClient and fileService will be instantiated to defaults if nil is provided
 func NewSourceMapStore(l log.Logger, config SourceMapConfig, reg prometheus.Registerer, httpClient httpClient, fileService fileService) SourceMapStore {
-	// UnmarshalYAML rejects invalid entries, so the error is ignored here.
-	allowlist, _ := newHostAllowlist(config.DownloadAllowedHosts)
+	// UnmarshalYAML rejects invalid entries before a store is built. If a caller
+	// skipped it, refuse every download: a nil allowlist would allow all.
+	allowlist, err := newHostAllowlist(config.DownloadAllowedHosts)
+	if err != nil {
+		level.Error(l).Log("msg", "refusing all sourcemap downloads", "err", err)
+		allowlist = denyAllHosts()
+	}
 
 	if httpClient == nil {
 		httpClient = &http.Client{
