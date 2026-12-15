@@ -11,7 +11,7 @@ title: The Grafana Agent command-line interface
 weight: 100
 ---
 
-# The {{< param "PRODUCT_ROOT_NAME" >}} command-line interface
+# The {{% param "PRODUCT_ROOT_NAME" %}} command-line interface
 
 When in Flow mode, the `grafana-agent` binary exposes a command-line interface with
 subcommands to perform various operations.
@@ -28,7 +28,7 @@ Available commands:
 * `completion`: Generate shell completion for the `grafana-agent-flow` CLI.
 * `help`: Print help for supported commands.
 
-[run]: {{< relref "./run.md" >}}
-[fmt]: {{< relref "./fmt.md" >}}
-[convert]: {{< relref "./convert.md" >}}
-[tools]: {{< relref "./tools.md" >}}
+[run]: run/
+[fmt]: fmt/
+[convert]: convert/
+[tools]: tools/

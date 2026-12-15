@@ -119,7 +119,7 @@ server.
 > **NOTE**: `otelcol.exporter.otlp` uses gRPC, which does not allow you to send sensitive credentials (like `auth`) over insecure channels.
 > Sending sensitive credentials over insecure non-TLS connections is supported by non-gRPC exporters such as [otelcol.exporter.otlphttp][].
 
-[otelcol.exporter.otlphttp]: {{< relref "./otelcol.exporter.otlphttp.md" >}}
+[otelcol.exporter.otlphttp]: ../otelcol.exporter.otlphttp/
 
 ### keepalive block
 
@@ -177,6 +177,13 @@ information.
 
 * `exporter_sent_spans_ratio_total` (counter): Number of spans successfully sent to destination.
 * `exporter_send_failed_spans_ratio_total` (counter): Number of spans in failed attempts to send to destination.
+* `exporter_queue_capacity_ratio` (gauge): Fixed capacity of the retry queue (in batches)
+* `exporter_queue_size_ratio` (gauge): Current size of the retry queue (in batches)
+* `rpc_client_duration_milliseconds` (histogram): Measures the duration of inbound RPC.
+* `rpc_client_request_size_bytes` (histogram): Measures size of RPC request messages (uncompressed).
+* `rpc_client_requests_per_rpc` (histogram): Measures the number of messages received per RPC. Should be 1 for all non-streaming RPCs.
+* `rpc_client_response_size_bytes` (histogram): Measures size of RPC response messages (uncompressed).
+* `rpc_client_responses_per_rpc` (histogram): Measures the number of messages received per RPC. Should be 1 for all non-streaming RPCs.
 
 ## Examples
 
@@ -205,7 +212,7 @@ You can create an `otlp` exporter that sends your data to a managed service, for
 ```river
 otelcol.exporter.otlp "grafana_cloud_tempo" {
     client {
-        endpoint = "https://tempo-xxx.grafana.net/tempo"
+        endpoint = "tempo-xxx.grafana.net/tempo:443"
         auth     = otelcol.auth.basic.grafana_cloud_tempo.handler
     }
 }
@@ -220,13 +227,11 @@ otelcol.auth.basic "grafana_cloud_tempo" {
 
 `otelcol.exporter.otlp` has exports that can be consumed by the following components:
 
-- Components that consume [OpenTelemetry `otelcol.Consumer`]({{< relref "../compatibility/#opentelemetry-otelcolconsumer-consumers" >}})
+- Components that consume [OpenTelemetry `otelcol.Consumer`](../../compatibility/#opentelemetry-otelcolconsumer-consumers)
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->

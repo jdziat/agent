@@ -15,7 +15,7 @@ title: loki.source.api
 
 The HTTP API exposed is compatible with [Loki push API][loki-push-api] and the `logproto` format. This means that other [`loki.write`][loki.write] components can be used as a client and send requests to `loki.source.api` which enables using the Agent as a proxy for logs.
 
-[loki.write]: {{< relref "./loki.write.md" >}}
+[loki.write]: ../loki.write/
 [loki-push-api]: https://grafana.com/docs/loki/latest/api/#push-log-entries-to-loki
 
 ## Usage
@@ -55,7 +55,7 @@ Name                     | Type                 | Description                   
 The `relabel_rules` field can make use of the `rules` export value from a
 [`loki.relabel`][loki.relabel] component to apply one or more relabeling rules to log entries before they're forwarded to the list of receivers in `forward_to`.
 
-[loki.relabel]: {{< relref "./loki.relabel.md" >}}
+[loki.relabel]: ../loki.relabel/
 
 ## Blocks
 
@@ -123,14 +123,12 @@ loki.source.api "loki_push_api" {
 
 `loki.source.api` can accept arguments from the following components:
 
-- Components that export [Loki `LogsReceiver`]({{< relref "../compatibility/#loki-logsreceiver-exporters" >}})
+- Components that export [Loki `LogsReceiver`](../../compatibility/#loki-logsreceiver-exporters)
 
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->

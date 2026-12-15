@@ -4,11 +4,23 @@
 # default when running `docker buildx build` or when DOCKER_BUILDKIT=1 is set
 # in environment variables.
 
+# NOTE: GO_RUNTIME selects the Go image the toolchain is copied from. Override it
+# to use another Go distribution, such as the Microsoft fork of Go that uses
+# Windows crypto. Details at https://github.com/microsoft/go/tree/microsoft/main/eng/doc/fips
+ARG GO_RUNTIME=golang:1.26.12-bookworm
+
 #
 # Dependencies
 #
 # We retrieve many of our dependencies by using various smaller containers.
 #
+
+# Dependency: nsis (for building Windows installers)
+FROM alpine:3.17 as nsis
+RUN wget -nv https://nsis.sourceforge.io/mediawiki/images/4/4a/AccessControl.zip \
+ && unzip AccessControl.zip -d /usr/share/nsis/ \
+ && mkdir -p /usr/share/nsis/Plugins/x86-unicode \
+ && cp /usr/share/nsis/Plugins/i386-unicode/AccessControl.dll /usr/share/nsis/Plugins/x86-unicode/
 
 # Dependency: golangci-lint (for linting)
 FROM alpine as golangci
@@ -23,7 +35,7 @@ FROM alpine:3.17 as helm
 RUN apk add --no-cache helm
 
 # Dependency: Go and Go dependencies
-FROM golang:1.26.12-bookworm as golang
+FROM ${GO_RUNTIME} as golang
 
 # Keep in sync with cmd/grafana-agent-operator/DEVELOPERS.md
 ENV CONTROLLER_GEN_VERSION v0.9.2
@@ -94,6 +106,7 @@ COPY --from=golangci /bin/golangci-lint              /usr/local/bin
 COPY --from=docker   /usr/bin/docker                 /usr/bin/docker
 COPY --from=docker   /usr/libexec/docker/cli-plugins /usr/libexec/docker/cli-plugins
 COPY --from=helm     /usr/bin/helm                   /usr/bin/helm
+COPY --from=nsis     /usr/share/nsis/Plugins/x86-unicode /usr/share/nsis/Plugins/x86-unicode
 COPY --from=golang   /usr/local/go                   /usr/local/go
 COPY --from=golang   /go/bin                         /go/bin
 

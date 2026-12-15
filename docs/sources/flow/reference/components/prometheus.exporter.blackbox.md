@@ -18,7 +18,8 @@ The `prometheus.exporter.blackbox` component embeds
 
 ```river
 prometheus.exporter.blackbox "LABEL" {
-  target "example" {
+  target {
+    name    = "example"
     address = "EXAMPLE_ADDRESS"
   }
 }
@@ -44,6 +45,8 @@ The `config` argument must be a YAML document as string defining which blackbox_
 - `remote.http.LABEL.content`
 - `remote.s3.LABEL.content`
 
+The `timeout` attribute in `config` or `config_file` has an effective upper limit of 10 seconds. Refer to the Prometheus blackbox exporter [issue 751](https://github.com/prometheus/blackbox_exporter/issues/751) for more information.
+
 See [blackbox_exporter](https://github.com/prometheus/blackbox_exporter/blob/master/example.yml) for details on how to generate a config file.
 
 ## Blocks
@@ -60,10 +63,11 @@ The following blocks are supported inside the definition of
 ### target block
 
 The `target` block defines an individual blackbox target.
-The `target` block may be specified multiple times to define multiple targets. The label of the block is required and will be used in the target's `job` label.
+The `target` block may be specified multiple times to define multiple targets. `name` attribute is required and will be used in the target's `job` label.
 
 | Name      | Type             | Description                         | Default | Required |
 | --------- | ---------------- | ----------------------------------- | ------- | -------- |
+| `name`    | `string`         | The name of the target to probe.    |         | yes      |
 | `address` | `string`         | The address of the target to probe. |         | yes      |
 | `module`  | `string`         | Blackbox module to use to probe.    | `""`    | no       |
 | `labels`  | `map(string)`    | Labels to add to the target.        |         | no       |
@@ -103,16 +107,18 @@ The `config_file` argument is used to define which `blackbox_exporter` modules t
 prometheus.exporter.blackbox "example" {
   config_file = "blackbox_modules.yml"
 
-  target "example" {
+  target {
+    name    = "example"
     address = "http://example.com"
     module  = "http_2xx"
   }
 
-  target "grafana" {
+  target {
+    name    = "grafana" 
     address = "http://grafana.com"
     module  = "http_2xx"
     labels = {
-      "env": "dev",
+      "env" = "dev",
     }
   }
 }
@@ -149,12 +155,14 @@ This example is the same above with using an embedded configuration:
 prometheus.exporter.blackbox "example" {
   config = "{ modules: { http_2xx: { prober: http, timeout: 5s } } }"
 
-  target "example" {
+  target {
+    name    = "example"
     address = "http://example.com"
     module  = "http_2xx"
   }
 
-  target "grafana" {
+  target {
+    name    = "grafana"
     address = "http://grafana.com"
     module  = "http_2xx"
     labels = {
@@ -188,7 +196,7 @@ Replace the following:
 - `PASSWORD`: The password to use for authentication to the remote_write API.
 
 
-[scrape]: {{< relref "./prometheus.scrape.md" >}}
+[scrape]: ../prometheus.scrape/
 
 <!-- START GENERATED COMPATIBLE COMPONENTS -->
 
@@ -196,13 +204,11 @@ Replace the following:
 
 `prometheus.exporter.blackbox` has exports that can be consumed by the following components:
 
-- Components that consume [Targets]({{< relref "../compatibility/#targets-consumers" >}})
+- Components that consume [Targets](../../compatibility/#targets-consumers)
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->

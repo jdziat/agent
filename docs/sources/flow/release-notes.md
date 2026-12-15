@@ -12,22 +12,116 @@ title: Release notes for Grafana Agent Flow
 weight: 999
 ---
 
-# Release notes for {{< param "PRODUCT_NAME" >}}
+# Release notes for {{% param "PRODUCT_NAME" %}}
 
 The release notes provide information about deprecations and breaking changes in {{< param "PRODUCT_NAME" >}}.
 
 For a complete list of changes to {{< param "PRODUCT_ROOT_NAME" >}}, with links to pull requests and related issues when available, refer to the [Changelog](https://github.com/grafana/agent/blob/main/CHANGELOG.md).
 
-{{% admonition type="note" %}}
+{{< admonition type="note" >}}
 These release notes are specific to {{< param "PRODUCT_NAME" >}}.
 Other release notes for the different {{< param "PRODUCT_ROOT_NAME" >}} variants are contained on separate pages:
 
 * [Static mode release notes][release-notes-static]
 * [Static mode Kubernetes operator release notes][release-notes-operator]
 
-[release-notes-static]: {{< relref "../static/release-notes.md" >}}
-[release-notes-operator]: {{< relref "../operator/release-notes.md" >}}
-{{% /admonition %}}
+[release-notes-static]: ../../static/release-notes/
+[release-notes-operator]: ../../operator/release-notes/
+{{< /admonition >}}
+
+## v0.41.1
+
+### Breaking change: `max_request_body_size` for `otelcol.receiver.otlp`,`otelcol.receiver.zipkin`,`otelcol.receiver.jaeger` changed
+
+The default value for `max_request_body_size` changed from unlimited to `20 MiB`. There is no ability to change `max_request_body_size`
+to accept unlimited requests.
+
+## v0.41
+
+### Breaking change: default `otelcol.receiver.opencensus` list port changed
+
+The default listen port for `otelcol.receiver.opencensus` has changed from 4317 to 55678 to align with the upstream defaults.
+To retain the previous listen port, explicitly set the `endpoint` argument to `0.0.0.0:4317` before upgrading.
+
+### Breaking change: default `mimir.rules.kubernetes` sync interval changed
+
+The default sync interval for `mimir.rules.kubernetes` has changed from `30s` to `5m` to reduce load on Mimir.
+
+## v0.40
+
+### Breaking change: Prohibit the configuration of services within modules.
+
+Previously it was possible to configure the HTTP service via the [HTTP config block](https://grafana.com/docs/agent/v0.39/flow/reference/config-blocks/http/) inside of a module.
+This functionality is now only available in the main configuration.
+
+### Breaking change: Change the default value of `disable_high_cardinality_metrics` to `true`.
+
+The `disable_high_cardinality_metrics` configuration argument is used by `otelcol.exporter` components such as `otelcol.exporter.otlp`.
+If you need to see high cardinality metrics containing labels such as IP addresses and port numbers, you now have to explicitly set `disable_high_cardinality_metrics` to `false`.
+
+### Breaking change: Rename component `prometheus.exporter.agent` to `prometheus.exporter.self`
+
+The name `prometheus.exporter.agent` is potentially ambiguous and can be misinterpreted as an exporter for Prometheus Agent.
+The new name reflects the component's true purpose as an exporter of the process's own metrics.
+
+### Deprecation: classic modules have been deprecated and will be removed in a future release
+
+Classic modules (the `module.git`, `module.file`, `module.http`, and `module.string` components) have been deprecated in favor of the new `import` and `declare` configuration blocks.
+
+Support for classic modules will be removed in a future release.
+
+### Deprecation: `prometheus.exporter.vsphere` is deprecated and will be removed in a future release
+
+The `prometheus.exporter.vsphere` component has been deprecated in favor of `otelcol.receiver.vcenter`.
+
+Support for `prometheus.exporter.vsphere` will be removed in a future release.
+
+## v0.39
+
+### Breaking change: `otelcol.receiver.prometheus` will drop all `otel_scope_info` metrics when converting them to OTLP
+
+* If the `otel_scope_info` metric has the `otel_scope_name` and `otel_scope_version` labels,
+  their values are used to set the OTLP Instrumentation Scope name and  version, respectively.
+* Labels for `otel_scope_info` metrics other than `otel_scope_name` and `otel_scope_version`
+  are added as scope attributes with the matching name and version.
+
+### Breaking change: label for `target` block in `prometheus.exporter.blackbox` is removed
+
+Previously in `prometheus.exporter.blackbox`, the `target` block requires a label which is used in job's name.
+In this version, user needs to be specify `name` attribute instead, which allow less restrictive naming.
+
+Old configuration example:
+
+```river
+prometheus.exporter.blackbox "example" {
+  config_file = "blackbox_modules.yml"
+
+  target "grafana" {
+    address = "http://grafana.com"
+    module  = "http_2xx"
+    labels = {
+      "env": "dev",
+    }
+  }
+}
+```
+
+New configuration example:
+
+```river
+prometheus.exporter.blackbox "example" {
+  config_file = "blackbox_modules.yml"
+
+  target {
+    name     = "grafana"
+    address = "http://grafana.com"
+    module  = "http_2xx"
+    labels = {
+      "env": "dev",
+    }
+  }
+}
+```
 
 ## v0.38
 
@@ -129,7 +223,7 @@ How to migrate:
     where the `<compression format>` is the appropriate compression format -
     see [`loki.source.file` documentation][loki-source-file-docs] for details.
 
-    [loki-source-file-docs]: {{< relref "./reference/components/loki.source.file.md" >}}
+    [loki-source-file-docs]: ../reference/components/loki.source.file/
 
 ## v0.35
 
@@ -331,7 +425,7 @@ The change was made in PR [#18070](https://github.com/open-telemetry/opentelemet
 The `remote_sampling` block in `otelcol.receiver.jaeger` has been an undocumented no-op configuration for some time, and has now been removed.
 Customers are advised to use `otelcol.extension.jaeger_remote_sampling` instead.
 
-### Deprecation: `otelcol.exporter.jaeger` has been deprecated and will be removed in {{< param "PRODUCT_NAME" >}} v0.38.0.
+### Deprecation: `otelcol.exporter.jaeger` has been deprecated and will be removed in {{% param "PRODUCT_NAME" %}} v0.38.0.
 
 This is because Jaeger supports OTLP directly and OpenTelemetry Collector is also removing its
 [Jaeger receiver](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/jaegerexporter).

@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
-	"github.com/bufbuild/connect-go"
+	"connectrpc.com/connect"
 	"github.com/go-kit/log"
+	"github.com/grafana/pyroscope/ebpf/cpp/demangle"
 	ebpfmetrics "github.com/grafana/pyroscope/ebpf/metrics"
 	"github.com/pkg/errors"
 	"github.com/prometheus/common/model"
@@ -28,13 +30,19 @@ import (
 	"github.com/grafana/pyroscope/ebpf/pprof"
 	"github.com/grafana/pyroscope/ebpf/sd"
 	"github.com/grafana/pyroscope/ebpf/symtab"
-	"github.com/grafana/pyroscope/ebpf/symtab/elf"
 	"github.com/prometheus/client_golang/prometheus"
 	commonconfig "github.com/prometheus/common/config"
 )
 
 var configFile = flag.String("config", "", "config file path")
 var server = flag.String("server", "http://localhost:4040", "")
+var discoverFreq = flag.Duration("discover.freq",
+	5*time.Second,
+	"")
+
+var collectFreq = flag.Duration("collect.freq",
+	15*time.Second,
+	"")
 
 var (
 	config  *Config
@@ -43,11 +51,35 @@ var (
 	session ebpfspy.Session
 )
 
+type splitLog struct {
+	err  log.Logger
+	rest log.Logger
+}
+
+func (s splitLog) Log(keyvals ...interface{}) error {
+	if len(keyvals)%2 != 0 {
+		return s.err.Log(keyvals...)
+	}
+	for i := 0; i < len(keyvals); i += 2 {
+		if keyvals[i] == "level" {
+			vv := keyvals[i+1]
+			vvs, ok := vv.(fmt.Stringer)
+			if ok && vvs.String() == "error" {
+				return s.err.Log(keyvals...)
+			}
+		}
+	}
+	return s.rest.Log(keyvals...)
+}
+
 func main() {
 	config = getConfig()
 	metrics = ebpfmetrics.New(prometheus.DefaultRegisterer)
 
-	logger = log.NewLogfmtLogger(log.NewSyncWriter(os.Stderr))
+	logger = &splitLog{
+		err:  log.NewLogfmtLogger(log.NewSyncWriter(os.Stderr)),
+		rest: log.NewLogfmtLogger(log.NewSyncWriter(os.Stdout)),
+	}
 
 	targetFinder, err := sd.NewTargetFinder(os.DirFS("/"), logger, convertTargetOptions())
 	if err != nil {
@@ -66,26 +98,26 @@ func main() {
 
 	profiles := make(chan *pushv1.PushRequest, 128)
 	go ingest(profiles)
+
+	discoverTicker := time.NewTicker(*discoverFreq)
+	collectTicker := time.NewTicker(*collectFreq)
+
 	for {
-		time.Sleep(5 * time.Second)
-
-		collectProfiles(profiles)
-
-		session.UpdateTargets(convertTargetOptions())
+		select {
+		case <-discoverTicker.C:
+			session.UpdateTargets(convertTargetOptions())
+		case <-collectTicker.C:
+			collectProfiles(profiles)
+		}
 	}
 }
 
 func collectProfiles(profiles chan *pushv1.PushRequest) {
-	builders := pprof.NewProfileBuilders(int64(config.SampleRate))
-	err := session.CollectProfiles(func(target *sd.Target, stack []string, value uint64, pid uint32, aggregation ebpfspy.SampleAggregation) {
-		labelsHash, labels := target.Labels()
-		builder := builders.BuilderForTarget(labelsHash, labels)
-		if aggregation == ebpfspy.SampleAggregated {
-			builder.CreateSample(stack, value)
-		} else {
-			builder.CreateSampleOrAddValue(stack, value)
-		}
+	builders := pprof.NewProfileBuilders(pprof.BuildersOptions{
+		SampleRate:    int64(config.SampleRate),
+		PerPIDProfile: true,
 	})
+	err := pprof.Collect(builders, session)
 
 	if err != nil {
 		panic(err)
@@ -163,17 +195,21 @@ func convertSessionOptions() ebpfspy.SessionOptions {
 		PythonEnabled:             config.PythonEnabled,
 		Metrics:                   metrics,
 		CacheOptions:              config.CacheOptions,
+		VerifierLogSize:           1024 * 1024 * 20,
+		PythonBPFErrorLogEnabled:  config.PythonBPFLogErr,
+		PythonBPFDebugLogEnabled:  config.PythonBPFLogDebug,
+		BPFMapsOptions:            config.BPFMapsOptions,
 	}
 }
 
 func getConfig() *Config {
 	flag.Parse()
 
-	if *configFile == "" {
-		panic("config file not specified")
-	}
 	var config = new(Config)
 	*config = defaultConfig
+	if *configFile == "" {
+		return config
+	}
 	configBytes, err := os.ReadFile(*configFile)
 	if err != nil {
 		panic(err)
@@ -191,12 +227,13 @@ var defaultConfig = Config{
 	UnknownSymbolModuleOffset: true,
 	UnknownSymbolAddress:      true,
 	PythonEnabled:             true,
+	SymbolOptions: symtab.SymbolOptions{
+		GoTableFallback:    true,
+		PythonFullFilePath: false,
+		DemangleOptions:    demangle.DemangleFull,
+	},
 	CacheOptions: symtab.CacheOptions{
-		SymbolOptions: symtab.SymbolOptions{
-			GoTableFallback:    true,
-			PythonFullFilePath: false,
-			DemangleOptions:    elf.DemangleFull,
-		},
+
 		PidCacheOptions: symtab.GCacheOptions{
 			Size:       239,
 			KeepRounds: 8,
@@ -215,6 +252,12 @@ var defaultConfig = Config{
 	DefaultTarget:      nil,
 	ContainerCacheSize: 1024,
 	RelabelConfig:      nil,
+	PythonBPFLogErr:    true,
+	PythonBPFLogDebug:  true,
+	BPFMapsOptions: ebpfspy.BPFMapsOptions{
+		PIDMapSize:     2048,
+		SymbolsMapSize: 16384,
+	},
 }
 
 type Config struct {
@@ -223,12 +266,16 @@ type Config struct {
 	UnknownSymbolModuleOffset bool
 	UnknownSymbolAddress      bool
 	PythonEnabled             bool
+	SymbolOptions             symtab.SymbolOptions
 	CacheOptions              symtab.CacheOptions
 	SampleRate                int
 	TargetsOnly               bool
 	DefaultTarget             map[string]string
 	ContainerCacheSize        int
 	RelabelConfig             []*RelabelConfig
+	PythonBPFLogErr           bool
+	PythonBPFLogDebug         bool
+	BPFMapsOptions            ebpfspy.BPFMapsOptions
 }
 
 type RelabelConfig struct {
@@ -292,11 +339,12 @@ func getProcessTargets() []sd.DiscoveryTarget {
 		target := sd.DiscoveryTarget{
 			"__process_pid__":       spid,
 			"__meta_process_cwd":    cwd,
-			"__meta_process_exe":    exe,
-			"__meta_process_comm":   string(comm),
-			"__meta_process_cgroup": string(cgroup),
+			"__meta_process_exe":    strings.TrimSpace(exe),
+			"__meta_process_comm":   strings.TrimSpace(string(comm)),
+			"__meta_process_cgroup": strings.TrimSpace(string(cgroup)),
+			"pid":                   spid,
+			"exe":                   exe,
 		}
-		_ = level.Debug(logger).Log("msg", "process target", "target", target.DebugString())
 		res = append(res, target)
 	}
 	return res
@@ -322,11 +370,11 @@ func relabelProcessTargets(targets []sd.DiscoveryTarget, cfg []*RelabelConfig) [
 	for _, target := range targets {
 		lbls := labels.FromMap(target)
 		lbls, keep := relabel.Process(lbls, promConfig...)
+
 		if !keep {
 			continue
 		}
 		tt := sd.DiscoveryTarget(lbls.Map())
-		_ = level.Debug(logger).Log("msg", "relabelled process", "target", tt.DebugString())
 		res = append(res, tt)
 	}
 	return res

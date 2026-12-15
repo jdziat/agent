@@ -42,7 +42,7 @@ Service graphs are useful for a number of use-cases:
 Since `otelcol.connector.servicegraph` has to process both sides of an edge,
 it needs to process all spans of a trace to function properly.
 If spans of a trace are spread out over multiple Agent instances, spans cannot be paired reliably.
-A solution to this problem is using [otelcol.exporter.loadbalancing]({{< relref "./otelcol.exporter.loadbalancing.md" >}})
+A solution to this problem is using [otelcol.exporter.loadbalancing](../otelcol.exporter.loadbalancing/)
 in front of Agent instances running `otelcol.connector.servicegraph`.
 
 ## Usage
@@ -65,6 +65,7 @@ Name | Type | Description | Default | Required
 `dimensions` | `list(string)` | A list of dimensions to add with the default dimensions. | `[]` | no
 `cache_loop` | `duration` | Configures how often to delete series which have not been updated. | `"1m"` | no
 `store_expiration_loop` | `duration` | The time to expire old entries from the store periodically. | `"2s"` | no
+`metrics_flush_interval` | `duration` | The interval at which metrics are flushed to downstream components. | `"0s"` | no
 
 Service graphs work by inspecting traces and looking for spans with 
 parent-children relationship that represent a request.
@@ -113,6 +114,8 @@ Additional labels can be included using the `dimensions` configuration option:
 * Firstly the resource attributes will be searched. If the attribute is not found, 
   the span attributes will be searched.
 
+When `metrics_flush_interval` is set to `0s`, metrics will be flushed on every received batch of traces.
+
 [Span Kind]: https://opentelemetry.io/docs/concepts/signals/traces/#span-kind
 
 ## Blocks
@@ -135,7 +138,7 @@ The `store` block configures the in-memory store for spans.
 Name | Type | Description | Default | Required
 ---- | ---- | ----------- | ------- | --------
 `max_items` | `number` | Maximum number of items to keep in the store. | `1000` | no
-`ttl` | `duration` | The time to live for spans in the store. | `"2ms"` | no
+`ttl` | `duration` | The time to live for spans in the store. | `"2s"` | no
 
 ### output block
 
@@ -225,17 +228,15 @@ traces_service_graph_request_failed_total{client="shop-backend",client_http_meth
 
 `otelcol.connector.servicegraph` can accept arguments from the following components:
 
-- Components that export [OpenTelemetry `otelcol.Consumer`]({{< relref "../compatibility/#opentelemetry-otelcolconsumer-exporters" >}})
+- Components that export [OpenTelemetry `otelcol.Consumer`](../../compatibility/#opentelemetry-otelcolconsumer-exporters)
 
 `otelcol.connector.servicegraph` has exports that can be consumed by the following components:
 
-- Components that consume [OpenTelemetry `otelcol.Consumer`]({{< relref "../compatibility/#opentelemetry-otelcolconsumer-consumers" >}})
+- Components that consume [OpenTelemetry `otelcol.Consumer`](../../compatibility/#opentelemetry-otelcolconsumer-consumers)
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->

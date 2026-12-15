@@ -61,12 +61,13 @@ The following flags are supported:
 * `--cluster.advertise-interfaces`: List of interfaces used to infer an address to advertise. Set to `all` to use all available network interfaces on the system. (default `"eth0,en0"`).
 * `--cluster.max-join-peers`: Number of peers to join from the discovered set (default `5`).
 * `--cluster.name`: Name to prevent nodes without this identifier from joining the cluster (default `""`).
-* `--config.format`: The format of the source file. Supported formats: `flow`, `prometheus`, `promtail`, `static` (default `"flow"`).
+* `--config.format`: The format of the source file. Supported formats: `flow`, `otelcol`, `prometheus`, `promtail`, `static` (default `"flow"`).
 * `--config.bypass-conversion-errors`: Enable bypassing errors when converting (default `false`).
+* `--config.extra-args`: Extra arguments from the original format used by the converter.
 
-[in-memory HTTP traffic]: {{< relref "../../concepts/component_controller.md#in-memory-traffic" >}}
-[data collection]: {{< relref "../../../data-collection" >}}
-[components]: {{< relref "../../concepts/components.md" >}}
+[in-memory HTTP traffic]: ../../../concepts/component_controller/#in-memory-traffic
+[data collection]: ../../../../data-collection/
+[components]: ../../../concepts/components/
 
 ## Update the configuration file
 
@@ -84,9 +85,9 @@ previous reload are created.
 All components managed by the component controller are reevaluated after
 reloading.
 
-[component controller]: {{< relref "../../concepts/component_controller.md" >}}
+[component controller]: ../../../concepts/component_controller/
 
-## Clustering (beta)
+## Clustering
 
 The `--cluster.enabled` command-line argument starts {{< param "PRODUCT_ROOT_NAME" >}} in
 [clustering][] mode. The rest of the `--cluster.*` command-line flags can be
@@ -170,7 +171,7 @@ transitions to the terminating state when shutting down.
 
 The current state of a clustered {{< param "PRODUCT_ROOT_NAME" >}} is shown on the clustering page in the [UI][].
 
-[UI]: {{< relref "../../monitoring/debugging.md#clustering-page" >}}
+[UI]: ../../../tasks/debug/#clustering-page
 
 ## Configuration conversion (beta)
 
@@ -180,11 +181,14 @@ the source format to River and immediately starts running with the new
 configuration. This conversion uses the converter API described in the
 [grafana-agent-flow convert][] docs.
 
-If you also use the `--config.bypass-conversion-errors` command-line argument,
+If you include the `--config.bypass-conversion-errors` command-line argument,
 {{< param "PRODUCT_NAME" >}} will ignore any errors from the converter. Use this argument
 with caution because the resulting conversion may not be equivalent to the
 original configuration.
 
-[grafana-agent-flow convert]: {{< relref "./convert.md" >}}
-[clustering]:  {{< relref "../../concepts/clustering.md" >}}
+Include `--config.extra-args` to pass additional command line flags from the original format to the converter.
+Refer to [grafana-agent-flow convert][] for more details on how `extra-args` work.
+
+[grafana-agent-flow convert]: ../convert/
+[clustering]:  ../../../concepts/clustering/
 [go-discover]: https://github.com/hashicorp/go-discover

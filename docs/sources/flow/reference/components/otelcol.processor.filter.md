@@ -25,7 +25,7 @@ A path is a reference to a telemetry data such as:
 * Instrumentation scope name.
 * Span attributes.
 
-In addition to the [standard OTTL Converter functions][OTTL Converter functions], 
+In addition to the [standard OTTL Converter functions][OTTL Converter functions],
 the following metrics-only functions are used exclusively by the processor:
 * [HasAttrKeyOnDataPoint][]
 * [HasAttrOnDataPoint][]
@@ -39,32 +39,32 @@ the following metrics-only functions are used exclusively by the processor:
   * `end_time_unix_nano - start_time_unix_nano`
   * `sum([1, 2, 3, 4]) + (10 / 1) - 1`
 
-{{% admonition type="note" %}}
+{{< admonition type="note" >}}
 Raw River strings can be used to write OTTL statements.
-For example, the OTTL statement `attributes["grpc"] == true` 
+For example, the OTTL statement `attributes["grpc"] == true`
 is written in River as \`attributes["grpc"] == true\`
 
-{{% /admonition %}}
+{{< /admonition >}}
 
-{{% admonition type="note" %}}
+{{< admonition type="note" >}}
 `otelcol.processor.filter` is a wrapper over the upstream
 OpenTelemetry Collector `filter` processor. If necessary, bug reports or feature requests
 will be redirected to the upstream repository.
-{{% /admonition %}}
+{{< /admonition >}}
 
 You can specify multiple `otelcol.processor.filter` components by giving them different labels.
 
-{{% admonition type="warning" %}}
+{{< admonition type="warning" >}}
 Exercise caution when using `otelcol.processor.filter`:
 
-- Make sure you understand schema/format of the incoming data and test the configuration thoroughly. 
+- Make sure you understand schema/format of the incoming data and test the configuration thoroughly.
   In general, use a configuration that is as specific as possible ensure you retain only the data you want to keep.
-- [Orphaned Telemetry][]: The processor allows dropping spans. Dropping a span may lead to 
-  orphaned spans if the dropped span is a parent. Dropping a span may lead to orphaned logs 
+- [Orphaned Telemetry][]: The processor allows dropping spans. Dropping a span may lead to
+  orphaned spans if the dropped span is a parent. Dropping a span may lead to orphaned logs
   if the log references the dropped span.
 
 [Orphaned Telemetry]: https://github.com/open-telemetry/opentelemetry-collector/blob/v0.85.0/docs/standard-warnings.md#orphaned-telemetry
-{{% /admonition %}}
+{{< /admonition >}}
 
 ## Usage
 
@@ -87,8 +87,9 @@ Name         | Type     | Description                                           
 `error_mode` | `string` | How to react to errors if they occur while processing a statement. | `"propagate"` | no
 
 The supported values for `error_mode` are:
-* `ignore`: Ignore errors returned by statements and continue on to the next statement. This is the recommended mode.
-* `propagate`: Return the error up the pipeline. This will result in the payload being dropped from the Agent.
+* `ignore`: Ignore errors returned by conditions, log them, and continue on to the next condition. This is the recommended mode.
+* `silent`: Ignore errors returned by conditions, do not log them, and continue on to the next condition.
+* `propagate`: Return the error up the pipeline. This will result in the payload being dropped from {{< param "PRODUCT_ROOT_NAME" >}}.
 
 ## Blocks
 
@@ -133,7 +134,7 @@ If all span events for a span are dropped, the span will be left intact.
 
 ### metrics block
 
-The `metrics` block specifies statements that filter metric telemetry signals. 
+The `metrics` block specifies statements that filter metric telemetry signals.
 Only one `metrics` blocks can be specified.
 
 Name        | Type           | Description                                               | Default | Required
@@ -141,7 +142,7 @@ Name        | Type           | Description                                      
 `metric`    | `list(string)` | List of OTTL statements filtering OTLP metric.            |         | no
 `datapoint` | `list(string)` | List of OTTL statements filtering OTLP metric datapoints. |         | no
 
-The syntax of OTTL statements depends on the OTTL context. See the OpenTelemetry 
+The syntax of OTTL statements depends on the OTTL context. See the OpenTelemetry
 documentation for more information:
 * [OTTL metric context][]
 * [OTTL datapoint context][]
@@ -157,14 +158,14 @@ If all datapoints for a metric are dropped, the metric will also be dropped.
 
 ### logs block
 
-The `logs` block specifies statements that filter log telemetry signals. 
+The `logs` block specifies statements that filter log telemetry signals.
 Only `logs` blocks can be specified.
 
 Name            | Type           | Description                                    | Default | Required
 --------------- | -------------- | ---------------------------------------------- | ------- | --------
 `log_record`    | `list(string)` | List of OTTL statements filtering OTLP metric. |         | no
 
-The syntax of OTTL statements depends on the OTTL context. See the OpenTelemetry 
+The syntax of OTTL statements depends on the OTTL context. See the OpenTelemetry
 documentation for more information:
 * [OTTL log context][]
 
@@ -212,7 +213,7 @@ otelcol.processor.filter "default" {
 
   traces {
     span = [
-      "attributes[\"container.name\"] == \"app_container_1\",
+      "attributes[\"container.name\"] == \"app_container_1\"",
     ]
   }
 
@@ -290,7 +291,7 @@ Some values in the River strings are [escaped][river-strings]:
 * `\` is escaped with `\\`
 * `"` is escaped with `\"`
 
-[river-strings]: {{< relref "../../config-language/expressions/types_and_values.md/#strings" >}}
+[river-strings]: /docs/agent/<AGENT_VERSION>/flow/concepts/config-language/expressions/types_and_values/#strings
 
 
 [OTTL]: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.85.0/pkg/ottl/README.md
@@ -310,17 +311,15 @@ Some values in the River strings are [escaped][river-strings]:
 
 `otelcol.processor.filter` can accept arguments from the following components:
 
-- Components that export [OpenTelemetry `otelcol.Consumer`]({{< relref "../compatibility/#opentelemetry-otelcolconsumer-exporters" >}})
+- Components that export [OpenTelemetry `otelcol.Consumer`](../../compatibility/#opentelemetry-otelcolconsumer-exporters)
 
 `otelcol.processor.filter` has exports that can be consumed by the following components:
 
-- Components that consume [OpenTelemetry `otelcol.Consumer`]({{< relref "../compatibility/#opentelemetry-otelcolconsumer-consumers" >}})
+- Components that consume [OpenTelemetry `otelcol.Consumer`](../../compatibility/#opentelemetry-otelcolconsumer-consumers)
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->

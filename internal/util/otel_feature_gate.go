@@ -1,0 +1,95 @@
+package util
+
+import (
+	"fmt"
+
+	"go.opentelemetry.io/collector/featuregate"
+
+	// Register the feature gates.
+	// The "service" package uses DisableHighCardinalityMetricsfeatureGate, so import "service".
+	// We cannot import DisableHighCardinalityMetricsfeatureGate directly because it's not exported.
+	_ "go.opentelemetry.io/collector/service"
+)
+
+// Enables a set of feature gates in Otel's Global Feature Gate Registry.
+func EnableOtelFeatureGates(fgNames ...string) error {
+	return setOtelFeatureGates(true, fgNames...)
+}
+
+// Disables a set of feature gates in Otel's Global Feature Gate Registry.
+func DisableOtelFeatureGates(fgNames ...string) error {
+	return setOtelFeatureGates(false, fgNames...)
+}
+
+func setOtelFeatureGates(enabled bool, fgNames ...string) error {
+	fgReg := featuregate.GlobalRegistry()
+
+	// Gates which graduated to stable (and were then removed) are no longer
+	// registered; skip them rather than failing, since their behavior is
+	// always on.
+	registered := map[string]struct{}{}
+	fgReg.VisitAll(func(g *featuregate.Gate) { registered[g.ID()] = struct{}{} })
+
+	for _, fg := range fgNames {
+		if _, ok := registered[fg]; !ok {
+			continue
+		}
+		err := fgReg.Set(fg, enabled)
+		if err != nil {
+			return fmt.Errorf("error setting Otel feature gate: %w", err)
+		}
+	}
+
+	return nil
+}
+
+var (
+	// disableHighCardinalityMetrics is required so that we don't include labels containing ports and IP addresses in gRPC metrics.
+	// Example metric with high cardinality...
+	// rpc_server_duration_bucket{net_sock_peer_addr="127.0.0.1",net_sock_peer_port="59947",rpc_grpc_status_code="0",rpc_method="Export",rpc_service="opentelemetry.proto.collector.trace.v1.TraceService",rpc_system="grpc",traces_config="default",le="7500"} 294
+	// ... the same metric when disableHighCardinalityMetrics is switched on looks like this:
+	// rpc_server_duration_bucket{rpc_grpc_status_code="0",rpc_method="Export",rpc_service="opentelemetry.proto.collector.trace.v1.TraceService",rpc_system="grpc",traces_config="default",le="7500"} 32
+	// For more context:
+	// https://opentelemetry.io/docs/specs/otel/metrics/semantic_conventions/rpc-metrics/
+	// https://github.com/open-telemetry/opentelemetry-go-contrib/pull/2700
+	// https://github.com/open-telemetry/opentelemetry-collector/pull/6788/files
+	staticModeOtelFeatureGates = []string{
+		"telemetry.disableHighCardinalityMetrics",
+	}
+
+	// Enable the "telemetry.useOtelForInternalMetrics" Collector feature gate.
+	// Currently, Collector components uses OpenCensus metrics by default.
+	// Those metrics cannot be integrated with Agent Flow,
+	// so we need to always use OpenTelemetry metrics.
+	//
+	// TODO: Remove "telemetry.useOtelForInternalMetrics" when Collector components
+	//       use OpenTelemetry metrics by default.
+	flowModeOtelFeatureGates = []string{
+		"telemetry.useOtelForInternalMetrics",
+	}
+
+	// Feature gates which are enabled by default upstream, but which change the
+	// behavior of existing Flow configurations and so are kept disabled.
+	//
+	// "processor.transform.ConvertBetweenSumAndGaugeMetricContext" moves
+	// convert_sum_to_gauge and convert_gauge_to_sum from the datapoint context
+	// to the metric context in otelcol.processor.transform.
+	flowModeDisabledOtelFeatureGates = []string{
+		"processor.transform.ConvertBetweenSumAndGaugeMetricContext",
+	}
+)
+
+// Enables a set of feature gates which should always be enabled for Static mode.
+func SetupStaticModeOtelFeatureGates() error {
+	return EnableOtelFeatureGates(staticModeOtelFeatureGates...)
+}
+
+// Enables a set of feature gates which should always be enabled for Flow mode,
+// and disables the ones which would otherwise change the behavior of existing
+// configurations.
+func SetupFlowModeOtelFeatureGates() error {
+	if err := EnableOtelFeatureGates(flowModeOtelFeatureGates...); err != nil {
+		return err
+	}
+	return DisableOtelFeatureGates(flowModeDisabledOtelFeatureGates...)
+}

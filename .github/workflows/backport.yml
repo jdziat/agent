@@ -1,27 +1,33 @@
 name: Backport PR Creator
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] In order to backport PRs from external
+    # contributors, this workflow needs to run against the base repo. The checkout action below is
+    # pinned to a specific commit to prevent arbitrary code execution by a fork that updates the
+    # logic of this workflow.
     types:
       - closed
       - labeled
+
+permissions:
+  contents: read
 
 jobs:
   main:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Actions
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
         with:
           repository: "grafana/grafana-github-actions"
           path: ./actions
-          # Pin the version to before https://github.com/grafana/grafana-github-actions/pull/113 because
-          # to avoid the strict rules for PR labels.
-          ref: d284afd314ca3625c23595e9f62b52d215ead7ce
+          persist-credentials: false
       - name: Install Actions
         run: npm install --production --prefix ./actions
       - name: Run backport
         uses: ./actions/backport
         with:
-          token: ${{secrets.GH_BOT_ACCESS_TOKEN}}
-          labelsToAdd: "backport"
+          labelsToAdd: backport
+          # The provided token needs read permissions for organization members if you want to remove the default reviewers.
+          removeDefaultReviewers: false
           title: "[{{base}}] {{originalTitle}}"
+          token: ${{ secrets.GITHUB_TOKEN }}

@@ -27,7 +27,7 @@ calling the function in the `rules` export field.
 If you're looking for a way to process the log entry contents, take a look at
 [the `loki.process` component][loki.process] instead.
 
-[loki.process]: {{< relref "./loki.process.md" >}}
+[loki.process]: ../loki.process/
 
 Multiple `loki.relabel` components can be specified by giving them
 different labels.
@@ -118,17 +118,15 @@ loki.relabel "keep_error_only" {
 
 `loki.relabel` can accept arguments from the following components:
 
-- Components that export [Loki `LogsReceiver`]({{< relref "../compatibility/#loki-logsreceiver-exporters" >}})
+- Components that export [Loki `LogsReceiver`](../../compatibility/#loki-logsreceiver-exporters)
 
 `loki.relabel` has exports that can be consumed by the following components:
 
-- Components that consume [Loki `LogsReceiver`]({{< relref "../compatibility/#loki-logsreceiver-consumers" >}})
+- Components that consume [Loki `LogsReceiver`](../../compatibility/#loki-logsreceiver-consumers)
 
-{{% admonition type="note" %}}
-
-Connecting some components may not be sensible or components may require further configuration to make the 
-connection work correctly. Refer to the linked documentation for more details.
-
-{{% /admonition %}}
+{{< admonition type="note" >}}
+Connecting some components may not be sensible or components may require further configuration to make the connection work correctly.
+Refer to the linked documentation for more details.
+{{< /admonition >}}
 
 <!-- END GENERATED COMPATIBLE COMPONENTS -->
