@@ -100,8 +100,13 @@ func newSourceMapsStore(log log.Logger, args SourceMapsArguments, metrics *sourc
 	// or to find a way to inject a download timeout without modifying the http
 	// client.
 
-	// Arguments.Validate rejects invalid entries, so the error is ignored here.
-	allowlist, _ := newHostAllowlist(args.DownloadAllowedHosts)
+	// Arguments.Validate rejects invalid entries before a store is built. If a
+	// caller skipped it, refuse every download: a nil allowlist would allow all.
+	allowlist, err := newHostAllowlist(args.DownloadAllowedHosts)
+	if err != nil {
+		level.Error(log).Log("msg", "refusing all sourcemap downloads", "err", err)
+		allowlist = denyAllHosts()
+	}
 
 	if cli == nil {
 		cli = &http.Client{

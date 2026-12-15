@@ -38,6 +38,12 @@ func newHostAllowlist(hosts []string) (*hostAllowlist, error) {
 	return al, nil
 }
 
+// denyAllHosts returns an allowlist that allows no host. It is what a store
+// uses when its configured list is invalid, so a bad list fails closed.
+func denyAllHosts() *hostAllowlist {
+	return &hostAllowlist{exact: map[string]struct{}{}}
+}
+
 func validateAllowedHost(h string) error {
 	if h == "" {
 		return fmt.Errorf("host must not be empty")

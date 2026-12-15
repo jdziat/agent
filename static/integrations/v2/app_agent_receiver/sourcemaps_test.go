@@ -493,3 +493,27 @@ func Test_RealSourceMapStore_FilepathQueryParamsOmitted(t *testing.T) {
 
 	require.Equal(t, *exception, *transformed)
 }
+
+func Test_RealSourceMapStore_InvalidAllowlistFailsClosed(t *testing.T) {
+	// "localhost" has one label, so the list is invalid. UnmarshalYAML would
+	// reject it; a store built without it must not allow every host.
+	conf := SourceMapConfig{
+		Download:             true,
+		DownloadFromOrigins:  []string{"*"},
+		DownloadAllowedHosts: []string{"localhost"},
+	}
+	httpClient := &mockHTTPClient{
+		responses: []struct {
+			*http.Response
+			error
+		}{{&http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader([]byte("//# sourceMappingURL=foo.js.map\n")))}, nil}},
+	}
+	logger := log.NewNopLogger()
+	store := NewSourceMapStore(logger, conf, prometheus.NewRegistry(), httpClient, &mockFileService{})
+
+	exception := mockException()
+	transformed := TransformException(store, logger, exception, "123")
+
+	require.Empty(t, httpClient.requests, "nothing may be downloaded when the allowlist is invalid")
+	require.Equal(t, exception, transformed)
+}

@@ -93,8 +93,10 @@ These are the options you have for configuring the app_agent_receiver integratio
 [download_origins: []<string> | default = ["*"]]
 
 # DNS names sourcemaps may be downloaded from, e.g. "dziat.com" or
-# "*.dziat.com" (subdomains only). Applied to the script URL, the sourcemap URL
-# and every redirect. When empty, only download_origins applies.
+# "*.dziat.com" (subdomains only). Entries must have at least two labels, so
+# "localhost" is rejected; an IPv4 address such as "127.0.0.1" is accepted.
+# Applied to the script URL, the sourcemap URL and every redirect. A host that
+# is not listed is never contacted. When empty, only download_origins applies.
 [download_allowed_hosts: []<string>]
 
 # Timeout for downloading compiled sources and sourcemaps
