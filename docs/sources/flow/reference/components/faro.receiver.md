@@ -137,7 +137,7 @@ wildcard such as `"*.dziat.com"` which matches subdomains of any depth but not
 `dziat.com` itself. Entries must be bare hostnames with at least two labels:
 schemes, ports and paths are rejected, and so are single-label names such as
 `localhost`. An IPv4 address such as `"127.0.0.1"` is accepted and matches only
-that exact address. Matching is done on the parsed hostname, so
+that exact address. A wildcard cannot end in a number, so `"*.0.0.1"` is rejected. Matching is done on the parsed hostname, so
 `https://dziat.com.example.net` does not match `"dziat.com"`. The allowlist is
 applied to the script URL, to the sourcemap URL referenced by that script, and
 to every HTTP redirect. A host that is not on the list is never contacted. When

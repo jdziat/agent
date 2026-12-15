@@ -117,7 +117,7 @@ func startFaro(t *testing.T, allowedHosts []string) func(marker, filename string
 	sink := newLogSink(ctx)
 
 	go func() {
-		require.NoError(t, ctrl.Run(ctx, Arguments{
+		err := ctrl.Run(ctx, Arguments{
 			Server: ServerArguments{Host: "127.0.0.1", Port: port},
 			SourceMaps: SourceMapsArguments{
 				Download:             true,
@@ -126,7 +126,10 @@ func startFaro(t *testing.T, allowedHosts []string) func(marker, filename string
 				DownloadTimeout:      2 * time.Second,
 			},
 			Output: OutputArguments{Logs: []loki.LogsReceiver{sink}, Traces: []otelcol.Consumer{}},
-		}))
+		})
+		if err != nil && ctx.Err() == nil {
+			t.Errorf("faro.receiver stopped: %v", err)
+		}
 	}()
 	util.Eventually(t, func(t require.TestingT) {
 		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/-/ready", port))

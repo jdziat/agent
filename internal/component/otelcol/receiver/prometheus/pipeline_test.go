@@ -118,7 +118,9 @@ func TestScrapeToOTelStalenessEndToEnd(t *testing.T) {
 	metricCh := make(chan pmetric.Metrics, 64)
 	recvArgs.Output = makeMetricsOutput(metricCh)
 	go func() {
-		require.NoError(t, recvCtrl.Run(ctx, recvArgs))
+		if err := recvCtrl.Run(ctx, recvArgs); err != nil && ctx.Err() == nil {
+			t.Errorf("otelcol.receiver.prometheus stopped: %v", err)
+		}
 	}()
 	require.NoError(t, recvCtrl.WaitRunning(5*time.Second))
 	require.NoError(t, recvCtrl.WaitExports(5*time.Second))
@@ -157,7 +159,9 @@ func TestScrapeToOTelStalenessEndToEnd(t *testing.T) {
 	scraper, err := flowscrape.New(opts, scrapeArgs)
 	require.NoError(t, err)
 	go func() {
-		require.NoError(t, scraper.Run(ctx))
+		if err := scraper.Run(ctx); err != nil && ctx.Err() == nil {
+			t.Errorf("prometheus.scrape stopped: %v", err)
+		}
 	}()
 
 	deadline := time.After(15 * time.Second)

@@ -70,3 +70,19 @@ func Test_denyAllHosts(t *testing.T) {
 		require.False(t, al.allowed(u), u)
 	}
 }
+
+func Test_newHostAllowlist_wildcardCannotCoverIPAddresses(t *testing.T) {
+	for _, entry := range []string{"*.0.0.1", "*.1.1", "*.168.1.1"} {
+		_, err := newHostAllowlist([]string{entry})
+		require.ErrorContains(t, err, "numeric label", entry)
+	}
+	// A wildcard under a real domain is still fine, and so is an exact address.
+	_, err := newHostAllowlist([]string{"*.dziat.com", "10.0.0.1"})
+	require.NoError(t, err)
+}
+
+func Test_newHostAllowlist_trailingDotOnEntryIsIgnored(t *testing.T) {
+	al, err := newHostAllowlist([]string{"dziat.com."})
+	require.NoError(t, err)
+	require.True(t, al.allowed("https://dziat.com/app.js"))
+}

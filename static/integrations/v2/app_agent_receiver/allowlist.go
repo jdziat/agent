@@ -25,7 +25,7 @@ func newHostAllowlist(hosts []string) (*hostAllowlist, error) {
 	}
 	al := &hostAllowlist{exact: make(map[string]struct{})}
 	for _, h := range hosts {
-		h = strings.ToLower(strings.TrimSpace(h))
+		h = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
 		if err := validateAllowedHost(h); err != nil {
 			return nil, fmt.Errorf("invalid download_allowed_hosts entry %q: %w", h, err)
 		}
@@ -61,6 +61,11 @@ func validateAllowedHost(h string) error {
 	if strings.Contains(name, "*") {
 		return fmt.Errorf(`"*" is only allowed as the leading label`)
 	}
+	// A wildcard matches by suffix, so "*.0.0.1" would match every address that
+	// ends in ".0.0.1". No real top-level domain is all digits, so refuse it.
+	if name != h && isAllDigits(name[strings.LastIndex(name, ".")+1:]) {
+		return fmt.Errorf("a wildcard must not end in a numeric label; list IP addresses without a wildcard")
+	}
 	if !strings.Contains(name, ".") {
 		return fmt.Errorf("must contain at least two labels")
 	}
@@ -90,4 +95,16 @@ func (a *hostAllowlist) allowed(rawURL string) bool {
 		}
 	}
 	return false
+}
+
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
