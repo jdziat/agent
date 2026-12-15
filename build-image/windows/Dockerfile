@@ -1,4 +1,4 @@
-FROM library/golang:1.26.11-windowsservercore-1809
+FROM library/golang:1.26.12-windowsservercore-1809
 
 SHELL ["powershell", "-command"]
 
